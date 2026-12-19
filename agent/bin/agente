@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # Uso:
-#   bin/agente worker                    # escucha la cola SQS (modo AWS)
-#   bin/agente procesar mensaje.json     # procesa un mensaje sin SQS (desarrollo)
+#   bin/agente servidor                  # servidor HTTP interno (modo Vercel), escucha en $PORT
+#   bin/agente procesar mensaje.json     # procesa una solicitud desde la terminal (desarrollo)
 #   bin/agente revision                  # corre la revisión diaria una vez
 $stdout.sync = true
 require_relative '../lib/agro'
@@ -11,14 +11,21 @@ api = Agro::ApiClient.new(base_url: config.api_url, token: config.agent_token)
 revision = Agro::RevisionDiaria.new(api: api)
 
 construir_procesador = lambda do
-  abort 'Falta ANTHROPIC_API_KEY' if config.anthropic_api_key.to_s.empty?
-  config.configurar_ruby_llm!
-  Agro::Procesador.new(api: api, clasificador: Agro::Clasificador.new(config))
+  clasificador =
+    if config.anthropic_api_key.to_s.empty?
+      Agro.logger.warn('Falta ANTHROPIC_API_KEY: las solicitudes quedarán para revisión manual')
+      Agro::ClasificadorSinClave.new
+    else
+      config.configurar_ruby_llm!
+      Agro::Clasificador.new(config)
+    end
+  Agro::Procesador.new(api: api, clasificador: clasificador)
 end
 
 case ARGV[0]
-when 'worker'
-  Agro::Worker.new(config: config, procesador: construir_procesador.call, revision: revision).ejecutar
+when 'servidor'
+  Agro::Servidor.new(config: config, procesador: construir_procesador.call, revision: revision,
+                     puerto: Integer(ENV.fetch('PORT', '8090'))).ejecutar
 when 'procesar'
   mensaje = JSON.parse(ARGV[1] ? File.read(ARGV[1]) : $stdin.read)
   puts JSON.pretty_generate(construir_procesador.call.procesar(mensaje))

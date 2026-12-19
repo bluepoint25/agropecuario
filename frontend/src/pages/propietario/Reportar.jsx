@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, subirFoto } from '../../api/client.js';
+import { config } from '../../config.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { Pagina, Tarjeta } from '../../components/ui.jsx';
 
@@ -19,7 +20,10 @@ export default function Reportar() {
     setError(null);
     try {
       const fotoKey = foto ? await subirFoto(foto) : null;
-      await api.crearSolicitud({ viviendaId: usuario.viviendaId, descripcion, disponibilidad, fotoKey });
+      const sol = await api.crearSolicitud({ viviendaId: usuario.viviendaId, descripcion, disponibilidad, fotoKey });
+      // El agente decide en segundo plano; "Mis solicitudes" se actualiza sola.
+      // Si falla, la solicitud queda en la bandeja de postventa para revisión manual.
+      if (config.apiMode !== 'mock') api.analizar(sol.id).catch(() => {});
       navegar('/mis-solicitudes');
     } catch (err) {
       setError(err.message);

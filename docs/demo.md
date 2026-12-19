@@ -1,6 +1,6 @@
 # Guion de demo (4 minutos)
 
-Preparación: abre la app con datos de demo. Si ya se usó, en el login pulsa **Reiniciar datos de demostración**.
+Preparación: abre la app; parte en la **portada** (sirve de apertura de 20 s: titular, cifras y "Cómo funciona"). Pulsa **Ver la demo** para llegar al login; si ya se usó, ahí pulsa **Reiniciar datos de demostración**.
 
 ## 0:00 – 0:30 · El problema
 "En postventa, cada reclamo pasa por un correo, una visita y una discusión sobre si la garantía cubre o no. La inmobiliaria pierde días y el propietario no sabe en qué va su caso."

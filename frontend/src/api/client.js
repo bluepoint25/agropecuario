@@ -21,6 +21,11 @@ async function request(method, path, body) {
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (res.status === 401 && getToken()) {
+    // Sesión vencida: vuelve al login
+    sessionStorage.removeItem('agro.sesion');
+    window.location.assign('/entrar');
+  }
   if (!res.ok) {
     const texto = await res.text().catch(() => '');
     throw new Error(`${method} ${path} → ${res.status} ${texto}`.trim());
@@ -43,6 +48,8 @@ export const api = {
   solicitudes: (params) => request('GET', `/solicitudes${qs(params)}`),
   solicitud: (id) => request('GET', `/solicitudes/${id}`),
   crearSolicitud: (data) => request('POST', '/solicitudes', data),
+  // Pide la decisión al agente y espera (puede tardar decenas de segundos)
+  analizar: (id) => request('POST', `/solicitudes/${id}/analizar`),
   urlSubida: (nombre, tipo) => request('POST', '/archivos/url-subida', { nombre, tipo }),
   buscarManual: (q, viviendaId) => request('GET', `/manual/buscar${qs({ q, viviendaId })}`),
   decisiones: (params) => request('GET', `/decisiones${qs(params)}`),
@@ -56,14 +63,19 @@ export const api = {
   proveedores: () => request('GET', '/proveedores'),
   configAgente: () => request('GET', '/agente/config'),
   guardarConfigAgente: (data) => request('PUT', '/agente/config', data),
+  // Solo el superadmin: el prompt con el que se comporta el agente
+  guardarInstrucciones: (texto) => request('PUT', '/agente/instrucciones', { texto }),
+  // Administración de usuarios (admin y superadmin)
+  usuarios: () => request('GET', '/usuarios'),
+  cambiarRol: (id, rol) => request('PUT', `/usuarios/${id}/rol`, { rol }),
 };
 
-// Sube una foto: pide URL prefirmada a la API y hace PUT directo a S3.
+// Sube una foto: pide una URL firmada a la API y la sube directo al bucket privado.
 export async function subirFoto(file) {
   const { url, key } = await api.urlSubida(file.name, file.type);
   if (config.apiMode !== 'mock') {
     const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-    if (!res.ok) throw new Error(`Subida a S3 falló: ${res.status}`);
+    if (!res.ok) throw new Error(`No se pudo subir la foto (${res.status})`);
   }
   return key;
 }

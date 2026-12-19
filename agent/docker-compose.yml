@@ -19,5 +19,7 @@ services:
       AGENT_API_TOKEN: token-local
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AGRO_MODELO: ${AGRO_MODELO:-claude-opus-5-5}
+    ports:
+      - "8090:8090"
     volumes:
       - ./ejemplos:/app/ejemplos:ro

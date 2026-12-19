@@ -2,6 +2,7 @@
 // Responde las mismas rutas de contracts/openapi.yaml y guarda el estado en
 // localStorage. El "agente" de este archivo es una simulación con reglas
 // simples; el agente real vive en agent/ y usa Claude.
+import { USUARIOS_DEMO } from './usuarios-demo.js';
 import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
 
 const CLAVE = 'agro.mock.v1';
@@ -248,11 +249,9 @@ export async function mockFetch(method, path, body) {
   const res = (x) => JSON.parse(JSON.stringify(x));
 
   const viviendasVisibles = () =>
-    u?.rol === 'propietario' ? db.viviendas.filter((v) => v.id === u.viviendaId) : db.viviendas;
-  const esMia = (responsable) =>
-    u?.rol === 'inmobiliaria' ||
-    (u?.rol === 'constructora' && responsable === 'constructora') ||
-    (u?.rol === 'proveedor' && responsable === `subcontratista:${u.empresaId}`);
+    u?.rol === 'cliente' ? db.viviendas.filter((v) => v.id === u.viviendaId) : db.viviendas;
+  // El trabajador ve postventa, constructora y subcontratistas; el superadmin, todo
+  const esMia = () => u?.rol === 'trabajador' || u?.rol === 'superadmin';
 
   if (method === 'GET' && ruta === '/me') return res(u);
 
@@ -288,7 +287,7 @@ export async function mockFetch(method, path, body) {
     }
     if (seg[1]) return res(conResumen(db, db.solicitudes.find((s) => s.id === seg[1])));
     let lista = db.solicitudes;
-    if (u?.rol === 'propietario') lista = lista.filter((s) => s.viviendaId === u.viviendaId);
+    if (u?.rol === 'cliente') lista = lista.filter((s) => s.viviendaId === u.viviendaId);
     if (q.estado) lista = lista.filter((s) => s.estado === q.estado);
     if (q.viviendaId) lista = lista.filter((s) => s.viviendaId === q.viviendaId);
     return res(lista.map((s) => conResumen(db, s)));
@@ -359,10 +358,26 @@ export async function mockFetch(method, path, body) {
   if (ruta === '/proveedores') return res(db.proveedores);
   if (ruta === '/agente/config') {
     if (method === 'PUT') {
-      db.config = body;
+      db.config = { ...body, instrucciones: db.config?.instrucciones ?? '' };
       guardar(db);
     }
     return res(db.config);
+  }
+  if (ruta === '/agente/instrucciones' && method === 'PUT') {
+    db.config = { ...(db.config || {}), instrucciones: (body?.texto || '').trim() };
+    guardar(db);
+    return res({ instrucciones: db.config.instrucciones });
+  }
+  if (ruta === '/usuarios' && method === 'GET') {
+    const roles = JSON.parse(localStorage.getItem('agro.roles') || '{}');
+    return res(USUARIOS_DEMO.map((x) => ({ ...x, rol: roles[x.id] || x.rol })));
+  }
+  if (seg[0] === 'usuarios' && seg[2] === 'rol' && method === 'PUT') {
+    const roles = JSON.parse(localStorage.getItem('agro.roles') || '{}');
+    roles[seg[1]] = body.rol;
+    localStorage.setItem('agro.roles', JSON.stringify(roles));
+    const x = USUARIOS_DEMO.find((y) => y.id === seg[1]);
+    return res({ ...x, rol: body.rol });
   }
 
   throw new Error(`Mock: ruta no implementada ${method} ${path}`);

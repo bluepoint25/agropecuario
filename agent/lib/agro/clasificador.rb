@@ -72,7 +72,7 @@ module Agro
     # contexto: { solicitud:, vivienda:, garantias:, manual:, proveedores:, correcciones: }
     # => Hash con las claves de ESQUEMA
     def clasificar(contexto)
-      chat = nuevo_chat
+      chat = nuevo_chat(contexto[:instrucciones])
       foto = descargar_foto(contexto[:solicitud]['fotoUrl'])
       respuesta = chat.ask(mensaje(contexto), with: foto&.path)
 
@@ -89,9 +89,12 @@ module Agro
 
     private
 
-    def nuevo_chat
+    # Las instrucciones del superadmin se suman a las de respaldo del código.
+    def nuevo_chat(instrucciones = '')
+      extra = instrucciones.to_s.strip
+      texto = extra.empty? ? INSTRUCCIONES : "#{INSTRUCCIONES}\n\nInstrucciones de la inmobiliaria:\n#{extra}"
       chat = RubyLLM.chat(model: @config.modelo, provider: :anthropic)
-                    .with_instructions(INSTRUCCIONES)
+                    .with_instructions(texto)
                     .with_thinking(effort: @config.esfuerzo)
                     .with_max_output_tokens(16_000)
                     .with_schema(ESQUEMA)

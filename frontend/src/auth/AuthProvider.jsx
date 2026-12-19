@@ -3,17 +3,13 @@ import { AuthProvider as OidcProvider, useAuth as useOidc } from 'react-oidc-con
 import { WebStorageStateStore } from 'oidc-client-ts';
 import { config, ROLES } from '../config.js';
 import { setTokenProvider } from '../api/client.js';
+import { USUARIOS_DEMO } from '../api/usuarios-demo.js';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
 // Usuarios de demostración para el modo mock (sin contraseñas: no hay login real)
-export const USUARIOS_DEMO = [
-  { id: 'u-postventa', nombre: 'Carla Rojas', rol: 'inmobiliaria', empresaId: 'inm-1' },
-  { id: 'u-constructora', nombre: 'Constructora Andes', rol: 'constructora', empresaId: 'prov-1' },
-  { id: 'u-prov-gasfiter', nombre: 'Gasfitería Sur', rol: 'proveedor', empresaId: 'prov-2' },
-  { id: 'u-propietario', nombre: 'Matías Fuentes', rol: 'propietario', viviendaId: 'viv-504' },
-];
+export { USUARIOS_DEMO };
 
 function MockAuth({ children }) {
   const [usuario, setUsuario] = useState(() => {
@@ -40,6 +36,47 @@ function MockAuth({ children }) {
       },
     }),
     [usuario],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+// Modo demo con API real: la API firma una sesión para el usuario de demostración
+// elegido (sin contraseñas). Solo existe mientras DEMO_ABIERTO=true en la API.
+const CLAVE_SESION = 'agro.sesion';
+const leerSesion = () => JSON.parse(sessionStorage.getItem(CLAVE_SESION) || 'null');
+
+async function postDemo(path, body) {
+  const res = await fetch(`/api/demo/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  if (!res.ok) throw new Error(`No se pudo ${path === 'sesion' ? 'iniciar la sesión' : 'reiniciar los datos'} (${res.status})`);
+  return res.json();
+}
+
+function DemoAuth({ children }) {
+  const [sesion, setSesion] = useState(leerSesion);
+  // Se fija al renderizar para que las primeras cargas de las páginas ya lleven el token
+  setTokenProvider(() => leerSesion()?.token || null);
+
+  const value = useMemo(
+    () => ({
+      modo: 'demo',
+      usuario: sesion?.usuario || null,
+      cargando: false,
+      entrar: async (u) => {
+        const s = await postDemo('sesion', { usuarioId: u.id });
+        sessionStorage.setItem(CLAVE_SESION, JSON.stringify(s));
+        setSesion(s);
+      },
+      salir: () => {
+        sessionStorage.removeItem(CLAVE_SESION);
+        setSesion(null);
+      },
+      reiniciar: () => postDemo('reiniciar'),
+    }),
+    [sesion],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -85,6 +122,7 @@ function CognitoBridge({ children }) {
 }
 
 export function AuthProvider({ children }) {
+  if (config.authMode === 'demo') return <DemoAuth>{children}</DemoAuth>;
   if (config.authMode !== 'cognito') return <MockAuth>{children}</MockAuth>;
 
   const { region, userPoolId, clientId } = config.cognito;

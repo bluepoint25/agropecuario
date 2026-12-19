@@ -1,6 +1,7 @@
 FROM ruby:3.4-slim AS base
 WORKDIR /app
 ENV BUNDLE_WITHOUT=test \
+    BUNDLE_PATH=/usr/local/bundle \
     BUNDLE_DEPLOYMENT=1
 
 FROM base AS build
@@ -14,5 +15,7 @@ COPY . .
 RUN useradd --system --uid 10001 agente && chmod +x bin/agente
 USER agente
 # ANTHROPIC_API_KEY y AGENT_API_TOKEN llegan como variables de entorno desde
-# Secrets Manager (ECS). No se copian a la imagen.
-CMD ["bundle", "exec", "bin/agente", "worker"]
+# las variables cifradas de Vercel. No se copian a la imagen.
+ENV PORT=8090
+EXPOSE 8090
+CMD ["bundle", "exec", "bin/agente", "servidor"]

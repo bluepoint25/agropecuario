@@ -22,6 +22,7 @@ module Agro
       vivienda = @api.vivienda(sol['viviendaId'])
       proveedores = @api.proveedores
       contexto = {
+        instrucciones: config['instrucciones'].to_s,
         solicitud: sol,
         vivienda: vivienda,
         garantias: Reglas.garantias(vivienda['fechaRecepcion'], plazos: config['plazosGarantiaAnios'], hoy: hoy),

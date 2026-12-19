@@ -35,3 +35,10 @@ Thumbs.db
 
 # Clon anidado accidental del mismo repositorio
 /agropecuario/
+
+.vercel
+.env*
+
+# Compilados del backend y configuración local del editor
+backend/target/
+.claude/
