@@ -1,0 +1,49 @@
+import { useState } from 'react';
+import { api, subirFoto } from '../../api/client.js';
+import { useCarga } from '../../lib/useCarga.js';
+import { Estado, Pagina, Tarjeta, fechaCorta } from '../../components/ui.jsx';
+
+export default function Cierre() {
+  const { datos, error, cargando, recargar } = useCarga(() => api.ordenes({ estado: 'agendada' }));
+
+  return (
+    <Pagina titulo="Cierre con evidencia" subtitulo="Sube la foto del trabajo terminado para cerrar la orden.">
+      <Estado cargando={cargando} error={error} vacio={datos?.length === 0 && 'No hay visitas por cerrar.'}>
+        <div className="pila">
+          {datos?.map((o) => <FormCierre key={o.id} o={o} alCerrar={recargar} />)}
+        </div>
+      </Estado>
+    </Pagina>
+  );
+}
+
+function FormCierre({ o, alCerrar }) {
+  const [foto, setFoto] = useState(null);
+  const [observaciones, setObservaciones] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  const cerrar = async (e) => {
+    e.preventDefault();
+    setEnviando(true);
+    const fotoCierreKey = foto ? await subirFoto(foto) : null;
+    await api.actualizarOrden(o.id, { estado: 'cerrada', fotoCierreKey, observaciones });
+    alCerrar();
+  };
+
+  return (
+    <Tarjeta titulo={`${o.viviendaCodigo} · visita ${fechaCorta(o.fechaVisita)}`}>
+      <p>{o.descripcion}</p>
+      <form className="formulario" onSubmit={cerrar}>
+        <label>
+          Foto del trabajo terminado
+          <input type="file" accept="image/*" required onChange={(e) => setFoto(e.target.files?.[0] || null)} />
+        </label>
+        <label>
+          Observaciones
+          <textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
+        </label>
+        <button className="boton" disabled={enviando}>Cerrar orden</button>
+      </form>
+    </Tarjeta>
+  );
+}

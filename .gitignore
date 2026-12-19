@@ -1,0 +1,37 @@
+# Dependencias y builds
+node_modules/
+dist/
+.vite/
+vendor/bundle/
+.bundle/
+
+# Secretos y entornos locales: nunca al repositorio (queda público)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+backend.hcl
+tfplan
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Clon anidado accidental del mismo repositorio
+/agropecuario/

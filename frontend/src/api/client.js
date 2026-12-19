@@ -1,0 +1,69 @@
+// Un solo punto de acceso a la API. En modo mock responde con datos del navegador
+// (src/api/mock.js) usando las mismas rutas de contracts/openapi.yaml.
+import { config } from '../config.js';
+import { mockFetch } from './mock.js';
+
+let getToken = () => null;
+export function setTokenProvider(fn) {
+  getToken = fn;
+}
+
+async function request(method, path, body) {
+  if (config.apiMode === 'mock') {
+    return mockFetch(method, path, body);
+  }
+  const headers = { 'Content-Type': 'application/json' };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const texto = await res.text().catch(() => '');
+    throw new Error(`${method} ${path} → ${res.status} ${texto}`.trim());
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+const qs = (params = {}) => {
+  const p = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '');
+  return p.length ? `?${new URLSearchParams(p)}` : '';
+};
+
+export const api = {
+  me: () => request('GET', '/me'),
+  viviendas: (params) => request('GET', `/viviendas${qs(params)}`),
+  vivienda: (id) => request('GET', `/viviendas/${id}`),
+  garantias: (id) => request('GET', `/viviendas/${id}/garantias`),
+  mantenciones: (id) => request('GET', `/viviendas/${id}/mantenciones`),
+  solicitudes: (params) => request('GET', `/solicitudes${qs(params)}`),
+  solicitud: (id) => request('GET', `/solicitudes/${id}`),
+  crearSolicitud: (data) => request('POST', '/solicitudes', data),
+  urlSubida: (nombre, tipo) => request('POST', '/archivos/url-subida', { nombre, tipo }),
+  buscarManual: (q, viviendaId) => request('GET', `/manual/buscar${qs({ q, viviendaId })}`),
+  decisiones: (params) => request('GET', `/decisiones${qs(params)}`),
+  aprobar: (id) => request('POST', `/decisiones/${id}/aprobar`),
+  corregir: (id, data) => request('POST', `/decisiones/${id}/corregir`, data),
+  rechazar: (id, motivo) => request('POST', `/decisiones/${id}/rechazar`, { motivo }),
+  ordenes: (params) => request('GET', `/ordenes${qs(params)}`),
+  actualizarOrden: (id, data) => request('PATCH', `/ordenes/${id}`, data),
+  alertas: (params) => request('GET', `/alertas${qs(params)}`),
+  lecturas: (params) => request('GET', `/sensores/lecturas${qs(params)}`),
+  proveedores: () => request('GET', '/proveedores'),
+  configAgente: () => request('GET', '/agente/config'),
+  guardarConfigAgente: (data) => request('PUT', '/agente/config', data),
+};
+
+// Sube una foto: pide URL prefirmada a la API y hace PUT directo a S3.
+export async function subirFoto(file) {
+  const { url, key } = await api.urlSubida(file.name, file.type);
+  if (config.apiMode !== 'mock') {
+    const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+    if (!res.ok) throw new Error(`Subida a S3 falló: ${res.status}`);
+  }
+  return key;
+}

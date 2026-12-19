@@ -1,0 +1,30 @@
+#!/usr/bin/env ruby
+# Uso:
+#   bin/agente worker                    # escucha la cola SQS (modo AWS)
+#   bin/agente procesar mensaje.json     # procesa un mensaje sin SQS (desarrollo)
+#   bin/agente revision                  # corre la revisión diaria una vez
+$stdout.sync = true
+require_relative '../lib/agro'
+
+config = Agro::Config.desde_env
+api = Agro::ApiClient.new(base_url: config.api_url, token: config.agent_token)
+revision = Agro::RevisionDiaria.new(api: api)
+
+construir_procesador = lambda do
+  abort 'Falta ANTHROPIC_API_KEY' if config.anthropic_api_key.to_s.empty?
+  config.configurar_ruby_llm!
+  Agro::Procesador.new(api: api, clasificador: Agro::Clasificador.new(config))
+end
+
+case ARGV[0]
+when 'worker'
+  Agro::Worker.new(config: config, procesador: construir_procesador.call, revision: revision).ejecutar
+when 'procesar'
+  mensaje = JSON.parse(ARGV[1] ? File.read(ARGV[1]) : $stdin.read)
+  puts JSON.pretty_generate(construir_procesador.call.procesar(mensaje))
+when 'revision'
+  puts JSON.pretty_generate(revision.ejecutar)
+else
+  warn File.read(__FILE__).lines[1..4].join
+  exit 1
+end
