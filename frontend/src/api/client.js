@@ -47,6 +47,9 @@ export const api = {
   mantenciones: (id) => request('GET', `/viviendas/${id}/mantenciones`),
   solicitudes: (params) => request('GET', `/solicitudes${qs(params)}`),
   solicitud: (id) => request('GET', `/solicitudes/${id}`),
+  finanzas: (params) => request('GET', `/finanzas${qs(params)}`),
+  expediente: (solicitudId) => request('GET', `/finanzas/${solicitudId}`),
+  actualizarFinanzas: (decisionId, cambios) => request('PATCH', `/finanzas/${decisionId}`, cambios),
   crearSolicitud: (data) => request('POST', '/solicitudes', data),
   // Pide la decisión al agente y espera (puede tardar decenas de segundos)
   analizar: (id) => request('POST', `/solicitudes/${id}/analizar`),
@@ -65,6 +68,8 @@ export const api = {
   guardarConfigAgente: (data) => request('PUT', '/agente/config', data),
   // Solo el superadmin: el prompt con el que se comporta el agente
   guardarInstrucciones: (texto) => request('PUT', '/agente/instrucciones', { texto }),
+  // Conversación con el agente (usa herramientas con los permisos de tu rol)
+  chatAgente: (mensajes) => request('POST', '/agente/chat', { mensajes }),
   // Administración de usuarios (admin y superadmin)
   usuarios: () => request('GET', '/usuarios'),
   cambiarRol: (id, rol) => request('PUT', `/usuarios/${id}/rol`, { rol }),

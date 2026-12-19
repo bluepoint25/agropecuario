@@ -137,7 +137,7 @@ public final class App {
         // --- Solicitudes ---
         app.get("/api/solicitudes", this::solicitudes);
         app.post("/api/solicitudes", this::crearSolicitud);
-        app.get("/api/solicitudes/{id}", ctx -> ctx.json(solicitud(ctx, ctx.pathParam("id"))));
+        app.get("/api/solicitudes/{id}", ctx -> ctx.json(detalleSolicitud(ctx, ctx.pathParam("id"))));
         app.post("/api/solicitudes/{id}/analizar", this::analizar);
 
         app.post("/api/archivos/url-subida", this::urlSubida);
@@ -192,6 +192,17 @@ public final class App {
             ctx.json(db.lista("select id, nombre, email, rol, empresa_id, vivienda_id from usuarios order by nombre"));
         });
         app.put("/api/usuarios/{id}/rol", this::cambiarRol);
+        app.post("/api/agente/chat", this::chat);
+
+        // --- Finanzas: quién paga, gasto de la inmobiliaria y expediente ---
+        app.get("/api/finanzas", ctx -> {
+            rol(ctx, "inmobiliaria");
+            String pagador = ctx.queryParam("pagador");
+            ctx.json(db.lista("select * from finanzas_reclamos where (?::text is null or pagador = ?) order by creada_en desc",
+                    pagador, pagador));
+        });
+        app.get("/api/finanzas/{solicitudId}", this::expediente);
+        app.patch("/api/finanzas/{decisionId}", this::actualizarFinanzas);
         app.post("/api/agente/revision", ctx -> {
             rol(ctx, "inmobiliaria");
             ctx.json(llamarAgente("/revision", Map.of(), Duration.ofSeconds(60)));
@@ -304,7 +315,8 @@ public final class App {
     // ----------------------------------------------------------- solicitudes
 
     private static final String SQL_SOLICITUD = "select s.id, s.vivienda_id, v.codigo as vivienda_codigo, s.descripcion, s.foto_key,"
-            + " s.disponibilidad, s.estado, s.creada_en, s.decision_id, s.orden_id,"
+            + " s.disponibilidad, s.estado, s.creada_en, s.decision_id, s.orden_id, v.proyecto_nombre,"
+            + " d.responsable, d.categoria, d.estado as estado_decision,"
             + " case when d.estado in ('automatica','aprobada','corregida') then jsonb_build_object("
             + "   'categoria', d.categoria, 'cubierta', d.cubierta, 'venceGarantia', d.vence_garantia,"
             + "   'fechaPropuesta', d.fecha_propuesta, 'motivo', d.motivo, 'cita', d.cita) end as resumen"
@@ -323,6 +335,23 @@ public final class App {
         Map<String, Object> s = db.uno(SQL_SOLICITUD + " where s.id = ?", id);
         if (s == null || (u.es("propietario") && !s.get("viviendaId").equals(u.viviendaId()))) {
             throw new Falla(404, "Solicitud no encontrada");
+        }
+        return s;
+    }
+
+    /** Detalle con evidencia: foto del reporte y, si existe, la orden con su foto de cierre. */
+    private Map<String, Object> detalleSolicitud(Context ctx, String id) {
+        Map<String, Object> s = new LinkedHashMap<>(solicitud(ctx, id));
+        Object key = s.get("fotoKey");
+        s.put("fotoUrl", key == null ? null : srv.urlLectura((String) key));
+        if (s.get("ordenId") != null) {
+            Map<String, Object> o = db.uno("select id, responsable, estado, fecha_propuesta, fecha_visita, diagnostico, observaciones,"
+                    + " foto_cierre_key, cerrada_en from ordenes where id = ?", s.get("ordenId"));
+            if (o != null) {
+                Object cierre = o.remove("fotoCierreKey");
+                o.put("fotoCierreUrl", cierre == null ? null : srv.urlLectura((String) cierre));
+                s.put("orden", o);
+            }
         }
         return s;
     }
@@ -672,6 +701,85 @@ public final class App {
         datos.put("instrucciones", texto == null ? "" : texto.trim());
         db.ejecutar("insert into config_agente (id, datos) values (1, ?::jsonb) on conflict (id) do update set datos = excluded.datos", datos);
         ctx.json(Map.of("instrucciones", datos.get("instrucciones")));
+    }
+
+    private static final Set<String> PAGADORES = Set.of("inmobiliaria", "constructora", "subcontratista", "propietario");
+    private static final Set<String> ESTADOS_GASTO = Set.of("por_aprobar", "aprobado", "enviado", "pagado");
+
+    /** Expediente de pago: todo lo que finanzas necesita para un reclamo, con la evidencia. */
+    private void expediente(Context ctx) {
+        rol(ctx, "inmobiliaria");
+        Map<String, Object> f = db.uno("select * from finanzas_reclamos where solicitud_id = ?", ctx.pathParam("solicitudId"));
+        if (f == null) throw new Falla(404, "Reclamo sin decisión");
+        Map<String, Object> e = new LinkedHashMap<>(f);
+        e.put("solicitud", detalleSolicitud(ctx, (String) f.get("solicitudId")));
+        ctx.json(e);
+    }
+
+    /** Postventa fija quién paga, registra el costo real y avanza el estado del gasto. */
+    private void actualizarFinanzas(Context ctx) {
+        Usuario u = rol(ctx, "inmobiliaria");
+        String id = ctx.pathParam("decisionId");
+        Map<String, Object> b = cuerpo(ctx);
+        if (db.uno("select 1 as ok from decisiones where id = ?", id) == null) throw new Falla(404, "Decisión no encontrada");
+        if (b.containsKey("pagadorManual")) {
+            String p = texto(b, "pagadorManual", false);
+            if (p != null && !p.isBlank() && !PAGADORES.contains(p)) throw new Falla(400, "Pagador inválido");
+            db.ejecutar("update decisiones set pagador_manual = ? where id = ?", p == null || p.isBlank() ? null : p, id);
+        }
+        if (b.containsKey("costoReal")) {
+            Object c = b.get("costoReal");
+            Integer costo = c == null || String.valueOf(c).isBlank() ? null : Integer.valueOf(String.valueOf(c).replaceAll("[^0-9]", ""));
+            if (costo != null && costo > 100_000_000) throw new Falla(400, "Costo fuera de rango");
+            db.ejecutar("update decisiones set costo_real = ? where id = ?", costo, id);
+        }
+        if (b.containsKey("gastoEstado")) {
+            String g = texto(b, "gastoEstado", true);
+            if (!ESTADOS_GASTO.contains(g)) throw new Falla(400, "Estado de gasto inválido");
+            db.ejecutar("update decisiones set gasto_estado = ? where id = ?", g, id);
+        }
+        if (b.containsKey("nota")) {
+            String n = texto(b, "nota", false);
+            if (n != null && n.length() > 1000) throw new Falla(400, "Nota demasiado larga");
+            db.ejecutar("update decisiones set nota_finanzas = ? where id = ?", n, id);
+        }
+        System.out.println("finanzas: " + u.id() + " actualizó " + id);
+        ctx.json(db.uno("select * from finanzas_reclamos where decision_id = ?", id));
+    }
+
+    /**
+     * Chat con el agente. Se reenvía el token del propio usuario: las herramientas
+     * del agente llaman a esta API con él, así que ven solo lo que su rol permite.
+     */
+    @SuppressWarnings("unchecked")
+    private void chat(Context ctx) {
+        Usuario u = usuario(ctx);
+        if ("agente".equals(u.rol())) throw new Falla(403, "El agente no conversa consigo mismo");
+        Object m = cuerpo(ctx).get("mensajes");
+        if (!(m instanceof List<?> lista) || lista.isEmpty() || lista.size() > 40) {
+            throw new Falla(400, "Envía entre 1 y 40 mensajes");
+        }
+        List<Map<String, Object>> mensajes = new ArrayList<>();
+        for (Object o : lista) {
+            if (!(o instanceof Map<?, ?> x)) throw new Falla(400, "Mensaje inválido");
+            String rolMsg = String.valueOf(x.get("rol"));
+            String texto = String.valueOf(x.get("texto"));
+            if (!Set.of("usuario", "agente").contains(rolMsg) || texto.isBlank() || texto.length() > 4000) {
+                throw new Falla(400, "Mensaje inválido");
+            }
+            mensajes.add(Map.of("rol", rolMsg, "texto", texto));
+        }
+        Map<String, Object> usuario = new LinkedHashMap<>();
+        usuario.put("id", u.id());
+        usuario.put("nombre", u.nombre());
+        usuario.put("rol", u.rol());
+        if (u.viviendaId() != null) usuario.put("viviendaId", u.viviendaId());
+        Map<String, Object> envio = new LinkedHashMap<>();
+        envio.put("usuario", usuario);
+        envio.put("token", ctx.header("Authorization").substring(7));
+        envio.put("mensajes", mensajes);
+        envio.put("instrucciones", String.valueOf(config().getOrDefault("instrucciones", "")));
+        ctx.json(llamarAgente("/chat", envio, Duration.ofSeconds(120)));
     }
 
     /** El admin asigna roles. Solo el superadmin puede crear otro superadmin. */

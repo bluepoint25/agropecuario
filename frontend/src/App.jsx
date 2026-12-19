@@ -5,7 +5,7 @@ import { ROLES } from './config.js';
 import Login from './pages/Login.jsx';
 import Portada from './pages/Portada.jsx';
 import AgentePanel from './components/AgentePanel.jsx';
-import Pendiente from './pages/Pendiente.jsx';
+import { Expediente, Gasto, QuienPaga, ResumenCostos } from './pages/finanzas/Finanzas.jsx';
 import Icono from './components/Icono.jsx';
 
 import Panel from './pages/postventa/Panel.jsx';
@@ -31,8 +31,6 @@ import Desempeno from './pages/constructora/Desempeno.jsx';
 import Usuarios from './pages/admin/Usuarios.jsx';
 import Instrucciones from './pages/superadmin/Instrucciones.jsx';
 
-const enDiseno = (titulo, descripcion) => () => <Pendiente titulo={titulo} descripcion={descripcion} />;
-
 // Menú por rol: secciones, cada ítem es [ruta, texto, componente]
 const TRABAJADOR = [
   ['Principal', [
@@ -53,10 +51,10 @@ const TRABAJADOR = [
     ['/proveedores', 'Constructora y proveedores', Proveedores],
   ]],
   ['Finanzas', [
-    ['/quien-paga', 'Quién paga', enDiseno('Quién paga', 'Responsable de cada reclamo y la regla que lo decidió.')],
-    ['/gasto', 'Gasto de la inmobiliaria', enDiseno('Gasto de la inmobiliaria', 'Reclamos que paga la inmobiliaria, por aprobar o aprobados.')],
-    ['/expediente', 'Expediente de pago', enDiseno('Expediente de pago', 'Evidencia por reclamo lista para enviar a finanzas.')],
-    ['/resumen-costos', 'Resumen de costos', enDiseno('Resumen de costos', 'Totales por período, proyecto y responsable.')],
+    ['/quien-paga', 'Quién paga', QuienPaga],
+    ['/gasto', 'Gasto de la inmobiliaria', Gasto],
+    ['/expediente', 'Expediente de pago', Expediente],
+    ['/resumen-costos', 'Resumen de costos', ResumenCostos],
   ]],
 ];
 

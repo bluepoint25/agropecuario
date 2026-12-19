@@ -93,11 +93,11 @@ module Agro
     def nuevo_chat(instrucciones = '')
       extra = instrucciones.to_s.strip
       texto = extra.empty? ? INSTRUCCIONES : "#{INSTRUCCIONES}\n\nInstrucciones de la inmobiliaria:\n#{extra}"
-      chat = RubyLLM.chat(model: @config.modelo, provider: :anthropic)
+      chat = RubyLLM.chat(**@config.opciones_chat)
                     .with_instructions(texto)
-                    .with_thinking(effort: @config.esfuerzo)
                     .with_max_output_tokens(16_000)
                     .with_schema(ESQUEMA)
+      chat = chat.with_thinking(effort: @config.esfuerzo) if @config.razonamiento?
       if @config.fallback_servidor
         # Si el clasificador de seguridad rechaza, Anthropic reintenta con otro modelo
         chat = chat.with_headers('anthropic-beta' => 'server-side-fallback-2026-07-01')

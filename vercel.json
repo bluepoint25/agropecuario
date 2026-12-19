@@ -15,15 +15,7 @@
     },
     "api": {
       "root": "backend",
-      "runtime": "container",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "agente",
-          "format": "url",
-          "env": "AGENTE_URL"
-        }
-      ]
+      "runtime": "container"
     },
     "agente": {
       "root": "agent",
@@ -35,6 +27,12 @@
       "source": "/api/(.*)",
       "destination": {
         "service": "api"
+      }
+    },
+    {
+      "source": "/agente/(.*)",
+      "destination": {
+        "service": "agente"
       }
     },
     {

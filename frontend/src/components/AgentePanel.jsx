@@ -1,61 +1,128 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { ETIQUETA_CATEGORIA } from '../lib/garantia.js';
 
 const DESCRIPCION = {
   superadmin: 'Define cómo se comporta. Lo que escribas en sus instrucciones se suma a sus reglas.',
   admin: 'Clasifica los reclamos. El superadmin define su comportamiento; tú gestionas quién accede.',
-  trabajador: 'Clasifica cada reclamo con la garantía y el manual. Lo que no está claro llega a tu bandeja.',
-  cliente: 'Revisa tu reporte, te muestra el estado y la visita propuesta.',
+  trabajador: 'Pregúntale qué priorizar: ve la bandeja, las órdenes y las alertas con tus permisos.',
+  cliente: 'Cuéntale qué falla en tu vivienda: registra el reclamo, revisa tu garantía y responde con el manual.',
 };
 
-// Panel lateral del agente: estado, últimas decisiones y, para el superadmin, sus instrucciones.
+const SUGERENCIAS = {
+  cliente: ['¿Qué garantías tengo vigentes?', 'Tengo hongos en el baño, ¿qué hago?', 'Se filtra agua bajo el lavaplatos'],
+  trabajador: ['¿Qué espera mi aprobación?', '¿Qué alertas hay hoy?', 'Resume las órdenes abiertas'],
+  superadmin: ['¿Qué espera aprobación?', '¿Qué alertas hay hoy?', '¿Qué dice el manual sobre ventanas?'],
+  admin: ['¿Qué dice el manual sobre hongos?'],
+};
+
+const NOMBRE_HERRAMIENTA = {
+  buscar_manual: 'manual',
+  ver_solicitudes: 'solicitudes',
+  ver_solicitud: 'solicitud',
+  ver_vivienda: 'vivienda y garantías',
+  registrar_reclamo: 'registró un reclamo',
+  ver_pendientes: 'bandeja',
+  ver_alertas: 'alertas',
+  ver_ordenes: 'órdenes',
+};
+
+// Panel lateral del agente: conversación con Claude y sus herramientas, que
+// actúan con los permisos del rol de quien pregunta.
 export default function AgentePanel({ usuario, onCerrar }) {
-  const [decisiones, setDecisiones] = useState(null);
+  const clave = `agro.chat.${usuario.id}`;
+  const [mensajes, setMensajes] = useState(() => JSON.parse(sessionStorage.getItem(clave) || '[]'));
+  const [texto, setTexto] = useState('');
+  const [pensando, setPensando] = useState(false);
+  const [error, setError] = useState('');
+  const fin = useRef(null);
 
   useEffect(() => {
-    if (usuario.rol === 'trabajador' || usuario.rol === 'superadmin') {
-      api.decisiones({}).then((l) => setDecisiones(l.slice(0, 5))).catch(() => setDecisiones([]));
+    sessionStorage.setItem(clave, JSON.stringify(mensajes));
+    fin.current?.scrollIntoView({ block: 'end' });
+  }, [clave, mensajes, pensando]);
+
+  async function enviar(contenido) {
+    const pregunta = contenido.trim();
+    if (!pregunta || pensando) return;
+    const historial = [...mensajes, { rol: 'usuario', texto: pregunta }];
+    setMensajes(historial);
+    setTexto('');
+    setError('');
+    setPensando(true);
+    try {
+      const r = await api.chatAgente(historial.map(({ rol, texto: t }) => ({ rol, texto: t })));
+      setMensajes([...historial, { rol: 'agente', texto: r.texto, herramientas: r.herramientas || [] }]);
+    } catch (e) {
+      setError(e.message || 'El agente no respondió');
+    } finally {
+      setPensando(false);
     }
-  }, [usuario.rol]);
+  }
+
+  function alTeclear(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      enviar(texto);
+    }
+  }
 
   return (
     <aside className="agente-lateral" aria-label="Agente de postventa">
       <header className="agente-cabecera">
         <strong>Agente de postventa</strong>
         <span className="agente-estado"><span className="agente-punto" aria-hidden="true" />Activo</span>
+        {mensajes.length > 0 && (
+          <button className="agente-limpiar" onClick={() => setMensajes([])}>Nueva</button>
+        )}
         {onCerrar && (
           <button className="agente-cerrar" onClick={onCerrar} aria-label="Cerrar agente">×</button>
         )}
       </header>
 
-      <div className="agente-cuerpo">
-        <p className="agente-intro">{DESCRIPCION[usuario.rol]}</p>
-
-        {usuario.rol === 'superadmin' && (
-          <Link className="agente-enlace" to="/instrucciones">Editar instrucciones del agente →</Link>
-        )}
-
-        {decisiones && (
-          <section className="agente-bloque">
-            <h4>Últimas decisiones</h4>
-            {decisiones.length === 0 && <p className="sutil">Sin decisiones todavía.</p>}
-            <ul className="agente-lista">
-              {decisiones.map((d) => (
-                <li key={d.id}>
-                  <span>{ETIQUETA_CATEGORIA[d.categoria] || d.categoria}</span>
-                  <span className="sutil">{d.requiereAprobacion ? 'Espera aprobación' : 'Automática'}</span>
-                </li>
+      <div className="agente-cuerpo" aria-live="polite">
+        {mensajes.length === 0 && (
+          <>
+            <p className="agente-intro">{DESCRIPCION[usuario.rol]}</p>
+            {usuario.rol === 'superadmin' && (
+              <Link className="agente-enlace" to="/instrucciones">Editar instrucciones del agente →</Link>
+            )}
+            <div className="agente-sugerencias">
+              {(SUGERENCIAS[usuario.rol] || []).map((s) => (
+                <button key={s} onClick={() => enviar(s)}>{s}</button>
               ))}
-            </ul>
-          </section>
+            </div>
+          </>
         )}
+
+        {mensajes.map((m, i) => (
+          <div key={i} className={`agente-msg ${m.rol}`}>
+            <p>{m.texto}</p>
+            {m.herramientas?.length > 0 && (
+              <span className="agente-fuentes">
+                Consultó: {m.herramientas.map((h) => NOMBRE_HERRAMIENTA[h] || h).join(', ')}
+              </span>
+            )}
+          </div>
+        ))}
+        {pensando && <div className="agente-msg agente pensando"><p>Revisando…</p></div>}
+        {error && <p className="error-texto">{error}</p>}
+        <div ref={fin} />
       </div>
 
-      <div className="agente-entrada">
-        <input disabled placeholder="Pregúntale al agente (próximamente)" aria-label="Consulta al agente" />
-      </div>
+      <form className="agente-entrada" onSubmit={(e) => { e.preventDefault(); enviar(texto); }}>
+        <textarea
+          rows={2}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={alTeclear}
+          maxLength={4000}
+          placeholder="Pregúntale al agente"
+          aria-label="Mensaje para el agente"
+          disabled={pensando}
+        />
+        <button className="boton" type="submit" disabled={pensando || !texto.trim()}>Enviar</button>
+      </form>
     </aside>
   );
 }

@@ -7,9 +7,12 @@ module Agro
   class ApiClient
     class Error < StandardError; end
 
-    def initialize(base_url:, token:)
+    # token: X-Agent-Token del agente. bearer: token del usuario (chat), para
+    # que la API aplique los permisos de su rol.
+    def initialize(base_url:, token: nil, bearer: nil)
       @base = URI(base_url)
       @token = token
+      @bearer = bearer
     end
 
     def solicitud(id) = get("/api/solicitudes/#{id}")
@@ -20,6 +23,13 @@ module Agro
     def proveedores = get('/api/proveedores')
     def config_agente = get('/api/agente/config')
     def lecturas_fuera_de_rango = get('/api/sensores/lecturas', fueraDeRango: true)
+    def solicitudes(estado: nil) = get('/api/solicitudes', estado: estado)
+    def crear_solicitud(cuerpo) = post('/api/solicitudes', cuerpo.compact)
+    def garantias(vivienda_id) = get("/api/viviendas/#{vivienda_id}/garantias")
+    def mantenciones(vivienda_id) = get("/api/viviendas/#{vivienda_id}/mantenciones")
+    def decisiones(estado: nil) = get('/api/decisiones', estado: estado)
+    def alertas = get('/api/alertas')
+    def ordenes(estado: nil) = get('/api/ordenes', estado: estado)
     def guardar_decision(decision) = post('/api/decisiones', decision)
     def crear_orden(orden) = post('/api/ordenes', orden)
     def registrar_alertas(alertas) = post('/api/alertas', alertas)
@@ -28,7 +38,7 @@ module Agro
 
     def get(path, params = {})
       uri = @base.dup
-      uri.path = path
+      uri.path = path.split('/').map { |p| URI.encode_www_form_component(p) }.join('/')
       q = params.compact
       uri.query = URI.encode_www_form(q) unless q.empty?
       enviar(Net::HTTP::Get.new(uri), uri)
@@ -45,7 +55,11 @@ module Agro
     def enviar(req, uri)
       req['Content-Type'] = 'application/json'
       req['Accept'] = 'application/json'
-      req['X-Agent-Token'] = @token
+      if @bearer
+        req['Authorization'] = "Bearer #{@bearer}"
+      else
+        req['X-Agent-Token'] = @token
+      end
       res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: 5, read_timeout: 30) do |http|
         http.request(req)
       end

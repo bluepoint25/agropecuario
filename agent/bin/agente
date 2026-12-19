@@ -13,7 +13,7 @@ revision = Agro::RevisionDiaria.new(api: api)
 construir_procesador = lambda do
   clasificador =
     if config.anthropic_api_key.to_s.empty?
-      Agro.logger.warn('Falta ANTHROPIC_API_KEY: las solicitudes quedarán para revisión manual')
+      Agro.logger.warn('Falta ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY o GEMINI_API_KEY: las solicitudes quedarán para revisión manual')
       Agro::ClasificadorSinClave.new
     else
       config.configurar_ruby_llm!
@@ -24,7 +24,9 @@ end
 
 case ARGV[0]
 when 'servidor'
-  Agro::Servidor.new(config: config, procesador: construir_procesador.call, revision: revision,
+  procesador = construir_procesador.call
+  conversacion = Agro::Conversacion.new(config: config, api_url: config.api_url, procesador: procesador)
+  Agro::Servidor.new(config: config, procesador: procesador, revision: revision, conversacion: conversacion,
                      puerto: Integer(ENV.fetch('PORT', '8090'))).ejecutar
 when 'procesar'
   mensaje = JSON.parse(ARGV[1] ? File.read(ARGV[1]) : $stdin.read)

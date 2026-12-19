@@ -363,6 +363,14 @@ export async function mockFetch(method, path, body) {
     }
     return res(db.config);
   }
+  if (ruta.startsWith('/finanzas')) return res(ruta === '/finanzas' ? [] : null);
+  if (ruta === '/agente/chat' && method === 'POST') {
+    return res({
+      texto: 'Estás en el modo demostración sin servidor: aquí el agente no conversa. '
+        + 'Con la API real (VITE_API_MODE=http) responde con Claude usando tus datos y permisos.',
+      herramientas: [],
+    });
+  }
   if (ruta === '/agente/instrucciones' && method === 'PUT') {
     db.config = { ...(db.config || {}), instrucciones: (body?.texto || '').trim() };
     guardar(db);
