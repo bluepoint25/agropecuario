@@ -1,0 +1,39 @@
+#!/usr/bin/env ruby
+# Uso:
+#   bin/agente servidor                  # servidor HTTP interno (modo Vercel), escucha en $PORT
+#   bin/agente procesar mensaje.json     # procesa una solicitud desde la terminal (desarrollo)
+#   bin/agente revision                  # corre la revisión diaria una vez
+$stdout.sync = true
+require_relative '../lib/agro'
+
+config = Agro::Config.desde_env
+api = Agro::ApiClient.new(base_url: config.api_url, token: config.agent_token)
+revision = Agro::RevisionDiaria.new(api: api)
+
+construir_procesador = lambda do
+  clasificador =
+    if config.anthropic_api_key.to_s.empty?
+      Agro.logger.warn('Falta ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY o GEMINI_API_KEY: las solicitudes quedarán para revisión manual')
+      Agro::ClasificadorSinClave.new
+    else
+      config.configurar_ruby_llm!
+      Agro::Clasificador.new(config)
+    end
+  Agro::Procesador.new(api: api, clasificador: clasificador)
+end
+
+case ARGV[0]
+when 'servidor'
+  procesador = construir_procesador.call
+  conversacion = Agro::Conversacion.new(config: config, api_url: config.api_url, procesador: procesador)
+  Agro::Servidor.new(config: config, procesador: procesador, revision: revision, conversacion: conversacion,
+                     puerto: Integer(ENV.fetch('PORT', '8090'))).ejecutar
+when 'procesar'
+  mensaje = JSON.parse(ARGV[1] ? File.read(ARGV[1]) : $stdin.read)
+  puts JSON.pretty_generate(construir_procesador.call.procesar(mensaje))
+when 'revision'
+  puts JSON.pretty_generate(revision.ejecutar)
+else
+  warn File.read(__FILE__).lines[1..4].join
+  exit 1
+end

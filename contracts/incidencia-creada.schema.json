@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "incidencia-creada.schema.json",
+  "title": "Mensajes de la cola SQS agro-incidencias",
+  "description": "La API publica incidencia.creada al crear una solicitud. EventBridge Scheduler publica revision.diaria una vez al día.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["tipo", "solicitudId", "viviendaId", "descripcion", "creadaEn"],
+      "properties": {
+        "tipo": { "const": "incidencia.creada" },
+        "solicitudId": { "type": "string" },
+        "viviendaId": { "type": "string" },
+        "descripcion": { "type": "string" },
+        "fotoKey": { "type": ["string", "null"], "examples": ["solicitudes/2f1c/foto1.jpg"] },
+        "creadaEn": { "type": "string", "format": "date-time" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["tipo"],
+      "properties": {
+        "tipo": { "const": "revision.diaria" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+name: agente
+
+on:
+  pull_request:
+    paths: ["agent/**", "contracts/**", ".github/workflows/agente.yml"]
+  push:
+    branches: [main]
+    paths: ["agent/**", "contracts/**", ".github/workflows/agente.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: agent
+      - run: bundle exec rake test
+
+  publicar:
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC: sin llaves de AWS en GitHub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_AGENTE }}
+          aws-region: us-east-1
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Construir y subir imagen
+        env:
+          REGISTRO: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGEN="$REGISTRO/agro-agente"
+          docker build -t "$IMAGEN:${GITHUB_SHA::7}" -t "$IMAGEN:latest" agent
+          docker push --all-tags "$IMAGEN"
+      - name: Desplegar
+        run: aws ecs update-service --cluster agro-agente --service agro-agente --force-new-deployment > /dev/null

@@ -1,0 +1,25 @@
+name: terraform
+
+on:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/terraform.yml"]
+
+permissions:
+  contents: read
+
+# Solo formato y validación: los apply se corren a mano, carpeta por carpeta.
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        carpeta: [auth, agent, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive infra
+      - working-directory: infra/${{ matrix.carpeta }}
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate

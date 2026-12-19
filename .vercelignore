@@ -1,0 +1,19 @@
+# Nunca subir secretos locales ni artefactos de build a Vercel
+.env
+.env.*
+!frontend/.env.example
+**/node_modules
+**/dist
+**/target
+**/vendor
+**/.bundle
+.claude
+agropecuario
+infra
+.github
+docs
+contracts
+*.pem
+*.key
+*.tfstate*
+*.tfvars

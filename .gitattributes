@@ -1,0 +1,5 @@
+# Finales de línea LF en todo el repo (los scripts del contenedor fallan con CRLF)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jar binary
