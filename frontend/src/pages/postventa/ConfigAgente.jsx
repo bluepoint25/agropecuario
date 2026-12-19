@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api/client.js';
 import { useCarga } from '../../lib/useCarga.js';
 import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
+import { ETIQUETA_CATEGORIA } from '../../lib/garantia.js';
 
 export default function ConfigAgente() {
   const { datos, error, cargando } = useCarga(() => api.configAgente());
@@ -44,7 +45,7 @@ export default function ConfigAgente() {
               <p className="sutil">Por confirmar con legal: el plazo de estructura en la LGUC.</p>
               {['terminacion', 'instalacion', 'estructura'].map((t) => (
                 <label key={t}>
-                  {t}
+                  {ETIQUETA_CATEGORIA[t]}
                   <input type="number" min="1" max="20" value={form.plazosGarantiaAnios[t]} onChange={plazo(t)} />
                 </label>
               ))}

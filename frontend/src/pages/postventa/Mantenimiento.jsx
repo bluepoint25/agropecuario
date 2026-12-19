@@ -1,6 +1,6 @@
 import { api } from '../../api/client.js';
 import { useCarga } from '../../lib/useCarga.js';
-import { Estado, Insignia, Pagina, Tarjeta, fechaCorta } from '../../components/ui.jsx';
+import { Estado, Insignia, Pagina, Tarjeta, fechaCorta, texto } from '../../components/ui.jsx';
 
 export default function Mantenimiento() {
   const { datos, error, cargando } = useCarga(async () => {
@@ -24,7 +24,7 @@ export default function Mantenimiento() {
                     <tr key={a.id}>
                       <td><Insignia valor={a.severidad} /></td>
                       <td>{a.viviendaCodigo}</td>
-                      <td>{a.tipo.replaceAll('_', ' ')}</td>
+                      <td>{texto(a.tipo)}</td>
                       <td>{a.mensaje}</td>
                       <td>{fechaCorta(a.fecha)}</td>
                     </tr>
@@ -34,7 +34,7 @@ export default function Mantenimiento() {
             </Tarjeta>
             <div className="rejilla-2">
               {series(datos).map((s) => (
-                <Tarjeta key={s.clave} titulo={`${s.vivienda} · ${s.tipo.replace('_', ' ')}`}>
+                <Tarjeta key={s.clave} titulo={`${s.vivienda} · ${texto(s.tipo)}`}>
                   <Grafico serie={s} />
                 </Tarjeta>
               ))}
@@ -73,7 +73,7 @@ function Grafico({ serie }) {
     <figure className="grafico">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Últimos ${valores.length} días`}>
         <line x1={P} x2={W - P} y1={y(serie.umbral)} y2={y(serie.umbral)} className="umbral" />
-        <text x={W - P} y={y(serie.umbral) - 4} textAnchor="end" className="etiqueta-umbral">umbral {serie.umbral}</text>
+        <text x={P} y={y(serie.umbral) - 4} textAnchor="start" className="etiqueta-umbral">umbral {serie.umbral}</text>
         <path d={ruta} className="linea" />
         {valores.map((v, i) => (
           <circle key={i} cx={x(i)} cy={y(v)} r="3" className={v > serie.umbral ? 'punto fuera' : 'punto'}>

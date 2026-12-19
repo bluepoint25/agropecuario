@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { useCarga } from '../../lib/useCarga.js';
+import { ETIQUETA_CATEGORIA } from '../../lib/garantia.js';
 import { Estado, Insignia, Pagina, Tarjeta, fechaCorta } from '../../components/ui.jsx';
 
 export default function MiVivienda() {
@@ -26,7 +27,7 @@ export default function MiVivienda() {
             </Tarjeta>
             <div className="rejilla-3">
               {datos.garantias.map((g) => (
-                <Tarjeta key={g.tipo} titulo={`Garantía de ${g.tipo}`} className={g.vigente ? '' : 'apagada'}>
+                <Tarjeta key={g.tipo} titulo={`Garantía de ${ETIQUETA_CATEGORIA[g.tipo].toLowerCase()}`} className={g.vigente ? '' : 'apagada'}>
                   <p className="kpi-valor">{g.vigente ? `${g.diasRestantes} días` : 'Vencida'}</p>
                   <p className="sutil">Vence el {fechaCorta(g.vence)}</p>
                 </Tarjeta>

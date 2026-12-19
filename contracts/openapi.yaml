@@ -475,6 +475,23 @@ components:
             fotoUrl: { type: string, nullable: true, description: URL prefirmada de lectura }
             decisionId: { type: string, nullable: true }
             ordenId: { type: string, nullable: true }
+            resumen:
+              allOf: [ { $ref: "#/components/schemas/ResumenDecision" } ]
+              nullable: true
+              description: >-
+                Lo que ve el propietario de la decisión. Solo cuando la decisión es
+                automática, aprobada o corregida; null mientras está pendiente.
+
+    ResumenDecision:
+      type: object
+      required: [categoria, cubierta, motivo]
+      properties:
+        categoria: { type: string, enum: [terminacion, instalacion, estructura, mantencion_propietario, mal_uso] }
+        cubierta: { type: boolean }
+        venceGarantia: { type: string, format: date, nullable: true }
+        fechaPropuesta: { type: string, format: date, nullable: true }
+        motivo: { type: string }
+        cita: { allOf: [ { $ref: "#/components/schemas/Cita" } ], nullable: true }
 
     Cita:
       type: object

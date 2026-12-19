@@ -2,7 +2,7 @@
 // Responde las mismas rutas de contracts/openapi.yaml y guarda el estado en
 // localStorage. El "agente" de este archivo es una simulación con reglas
 // simples; el agente real vive en agent/ y usa Claude.
-import { calcularGarantias, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
+import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
 
 const CLAVE = 'agro.mock.v1';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -205,10 +205,22 @@ function simularDecision(db, sol) {
     descripcionSolicitud: sol.descripcion, viviendaCodigo: viv.codigo,
     categoria, cubierta, venceGarantia, responsable, fechaPropuesta: cubierta ? masDias(3) : null,
     requiereAprobacion: motivos.length > 0, motivosAprobacion: motivos,
-    motivo: `(Simulación local) Clasificada como ${categoria} por palabras clave de la descripción.`,
+    motivo: `Corresponde a ${ETIQUETA_CATEGORIA[categoria].toLowerCase()} según el manual del propietario (pág. ${pagina}). ${
+      venceGarantia ? `Garantía ${cubierta ? 'vigente' : 'vencida'} desde la recepción del ${fechaCorta(viv.fechaRecepcion)}.` : 'No es una falla cubierta por garantía.'
+    }`,
     cita: frag ? { documento: frag.documento, pagina: frag.pagina, texto: frag.texto } : null,
     costoEstimado: null, confianza, modelo: 'simulacion-local',
   };
+}
+
+// Lo que ve el propietario: solo decisiones definitivas, sin confianza ni costo
+const DECISION_FINAL = ['automatica', 'aprobada', 'corregida'];
+function conResumen(db, sol) {
+  if (!sol) return sol;
+  const dec = db.decisiones.find((d) => d.id === sol.decisionId);
+  if (!dec || !DECISION_FINAL.includes(dec.estado)) return { ...sol, resumen: null };
+  const { categoria, cubierta, venceGarantia, fechaPropuesta, motivo, cita } = dec;
+  return { ...sol, resumen: { categoria, cubierta, venceGarantia, fechaPropuesta, motivo, cita } };
 }
 
 function crearOrdenDesde(db, dec) {
@@ -274,12 +286,12 @@ export async function mockFetch(method, path, body) {
       }, 2500);
       return res(sol);
     }
-    if (seg[1]) return res(db.solicitudes.find((s) => s.id === seg[1]));
+    if (seg[1]) return res(conResumen(db, db.solicitudes.find((s) => s.id === seg[1])));
     let lista = db.solicitudes;
     if (u?.rol === 'propietario') lista = lista.filter((s) => s.viviendaId === u.viviendaId);
     if (q.estado) lista = lista.filter((s) => s.estado === q.estado);
     if (q.viviendaId) lista = lista.filter((s) => s.viviendaId === q.viviendaId);
-    return res(lista);
+    return res(lista.map((s) => conResumen(db, s)));
   }
 
   if (ruta === '/archivos/url-subida') {
@@ -312,7 +324,8 @@ export async function mockFetch(method, path, body) {
       const original = { ...dec };
       Object.assign(dec, Object.fromEntries(Object.entries(body).filter(([k, v]) => k !== 'motivo' && v !== undefined && v !== '')));
       dec.estado = 'corregida';
-      dec.motivo = `${dec.motivo} · Corrección: ${body.motivo}`;
+      // El texto original del agente queda en correcciones (decisionOriginal); aquí manda la corrección
+      dec.motivo = `Corregido por postventa: ${body.motivo}`;
       db.correcciones.unshift({ descripcionSolicitud: dec.descripcionSolicitud, decisionOriginal: original, ...body });
       if (dec.cubierta) crearOrdenDesde(db, dec);
       else sol.estado = 'rechazada';

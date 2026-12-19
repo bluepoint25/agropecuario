@@ -1,6 +1,6 @@
 import { api } from '../../api/client.js';
 import { useCarga } from '../../lib/useCarga.js';
-import { calcularGarantias } from '../../lib/garantia.js';
+import { calcularGarantias, ETIQUETA_CATEGORIA } from '../../lib/garantia.js';
 import { Estado, Pagina, Tarjeta, fechaCorta } from '../../components/ui.jsx';
 
 export default function Viviendas() {
@@ -28,7 +28,7 @@ export default function Viviendas() {
                     <td>{v.propietario}</td>
                     <td>{v.arrendatario || '—'}</td>
                     <td>{v.equipos?.map((e) => e.tipo).join(', ') || '—'}</td>
-                    <td>{calcularGarantias(v.fechaRecepcion).filter((g) => g.vigente).map((g) => g.tipo).join(', ') || 'ninguna'}</td>
+                    <td>{calcularGarantias(v.fechaRecepcion).filter((g) => g.vigente).map((g) => ETIQUETA_CATEGORIA[g.tipo].toLowerCase()).join(', ') || 'ninguna'}</td>
                   </tr>
                 ))}
               </tbody>

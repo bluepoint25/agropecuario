@@ -14,7 +14,7 @@ Preparación: abre la app con datos de demo. Si ya se usó, en el login pulsa **
 1. **Panel**: KPIs y decisiones pendientes. El caso simple ya tiene orden y nadie tuvo que tocarlo.
 2. **Bandeja**: dos casos esperan a una persona. El agente explica por qué:
    - Grieta diagonal en muro: **estructura**, siempre la revisa una persona.
-   - Cerámica suelta en una vivienda de 2022: **garantía de terminación vencida**, el rechazo lo confirma una persona.
+   - Casa 7 (recepción 2022): guardapolvo suelto y fisura en la pintura: **garantía de terminación vencida**, el rechazo lo confirma una persona.
 3. **Corregir** un caso: cambia la categoría y escribe el motivo. "Esta corrección entra como ejemplo en las próximas decisiones del agente."
 
 ## 2:45 – 3:30 · Mantenimiento predictivo

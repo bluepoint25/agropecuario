@@ -13,8 +13,12 @@ export default function Agenda() {
           {ordenadas.map((o) => (
             <li key={o.id}>
               <span className="fecha">{fechaCorta(o.fechaVisita)}</span>
-              <span><strong>{o.viviendaCodigo}</strong> · {o.descripcion}</span>
-              <span className="sutil">{o.diagnostico}</span>
+              <span>
+                <strong>{o.viviendaCodigo}</strong> · {o.descripcion}
+                <br />
+                <span className="sutil">{o.diagnostico}</span>
+              </span>
+              <span />
             </li>
           ))}
         </ul>

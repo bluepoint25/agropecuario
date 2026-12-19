@@ -30,10 +30,14 @@ const TONO = {
 const TEXTO = {
   en_analisis: 'en análisis', pendiente_aprobacion: 'espera aprobación', automatica: 'automática', en_ejecucion: 'en ejecución',
   critica: 'crítica',
+  garantia_por_vencer: 'garantía por vencer', mantencion_proxima: 'mantención próxima', sensor_fuera_de_rango: 'sensor fuera de rango', consumo_agua: 'consumo de agua',
 };
 
+// Texto legible para un valor de enumeración (con tildes)
+export const texto = (valor) => TEXTO[valor] || valor?.replaceAll('_', ' ');
+
 export function Insignia({ valor }) {
-  return <span className={`insignia ${TONO[valor] || 'neutro'}`}>{TEXTO[valor] || valor?.replaceAll('_', ' ')}</span>;
+  return <span className={`insignia ${TONO[valor] || 'neutro'}`}>{texto(valor)}</span>;
 }
 
 export function Categoria({ valor }) {
