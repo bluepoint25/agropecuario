@@ -1,0 +1,549 @@
+package cl.garantiaviva.api;
+
+import io.javalin.Javalin;
+import io.javalin.http.Context;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import static cl.garantiaviva.api.App.Falla;
+import static cl.garantiaviva.api.App.Usuario;
+import static cl.garantiaviva.api.App.cuerpo;
+import static cl.garantiaviva.api.App.rol;
+import static cl.garantiaviva.api.App.texto;
+import static cl.garantiaviva.api.App.usuario;
+
+/**
+ * Agenda de visitas con 3 maestros. El cliente toma un bloque libre (queda ocupado),
+ * el agente propone las urgencias y el trabajador tiene la última palabra. Una hora
+ * después del inicio la visita se da por realizada y se envía el respaldo.
+ */
+final class Agenda {
+    private static final List<String> AVISO_CLIENTE = List.of("whatsapp", "email");
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", new Locale("es", "CL"));
+
+    private final Db db;
+    private final Calendario cal;
+    private final Avisos avisos;
+    private volatile long ultimoCierre = 0;
+
+    Agenda(Db db, Calendario cal, Avisos avisos) {
+        this.db = db;
+        this.cal = cal;
+        this.avisos = avisos;
+    }
+
+    void registrar(Javalin app) {
+        app.get("/api/maestros", ctx -> {
+            rol(ctx, "propietario", "inmobiliaria", "admin", "maestro");
+            ctx.json(db.lista("select id, nombre, especialidad from usuarios where rol = 'maestro' and activo order by id"));
+        });
+        app.get("/api/maestros/{id}/disponibilidad", ctx -> {
+            String id = maestroEditable(ctx);
+            ctx.json(db.lista("select dia_semana, to_char(hora, 'HH24:MI') as hora from disponibilidad_maestro"
+                    + " where maestro_id = ? order by dia_semana, hora", id));
+        });
+        app.put("/api/maestros/{id}/disponibilidad", this::guardarDisponibilidad);
+
+        app.get("/api/agenda/bloques", ctx -> {
+            rol(ctx, "propietario", "inmobiliaria", "maestro", "arrendatario");
+            int dias = Math.max(1, Math.min(15, parseInt(ctx.queryParam("dias"), 5)));
+            LocalDateTime desde = Calendario.ahora().plusHours(1);
+            String f = ctx.queryParam("desde");
+            if (f != null && !f.isBlank()) {
+                LocalDate d = LocalDate.parse(f);
+                if (d.isAfter(desde.toLocalDate())) desde = d.atStartOfDay();
+            }
+            ctx.json(Map.of("bloques", cal.bloquesLibres(ctx.queryParam("maestroId"), desde, dias),
+                    "horario", "Lunes a viernes, 9:00 a 17:30. Visitas de 1 hora: 9:00, 11:00, 13:00 y 15:00."));
+        });
+        app.get("/api/agenda/dia-habil", ctx -> {
+            LocalDate hoy = Calendario.hoy();
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("hoy", hoy.toString());
+            r.put("habil", cal.habil(hoy));
+            r.put("feriado", cal.feriado(hoy));
+            r.put("siguienteHabil", cal.siguienteHabil(hoy).toString());
+            ctx.json(r);
+        });
+
+        app.get("/api/visitas", this::visitas);
+        app.post("/api/visitas", this::agendar);
+        app.post("/api/visitas/{id}/confirmar", this::confirmar);
+        app.post("/api/visitas/{id}/reasignar", this::reasignar);
+        app.post("/api/visitas/{id}/realizada", this::realizada);
+        app.post("/api/visitas/{id}/cancelar", this::cancelar);
+        app.post("/api/visitas/{id}/llamar", this::llamar);
+        app.post("/api/visitas/{id}/respuesta", ctx -> {
+            Map<String, Object> v = visitaVisible(ctx, ctx.pathParam("id"));
+            String digito = texto(cuerpo(ctx), "digito", true);
+            ctx.json(registrarRespuesta((String) v.get("id"), digito, "app"));
+        });
+
+        // Twilio llama aquí con la tecla que marcó la persona (sin sesión: se valida la firma)
+        app.post("/api/twilio/voz", this::respuestaTwilio);
+
+        app.get("/api/notificaciones", ctx -> {
+            Usuario u = usuario(ctx);
+            int limite = Math.max(1, Math.min(200, parseInt(ctx.queryParam("limite"), 80)));
+            if (u.es("inmobiliaria", "admin")) {
+                ctx.json(db.lista("select n.id, n.canal, n.destino, n.asunto, n.mensaje, n.estado, n.proveedor, n.detalle, n.visita_id,"
+                        + " n.cobro_id, n.creada_en, us.nombre as usuario from notificaciones n left join usuarios us on us.id = n.usuario_id"
+                        + " order by n.creada_en desc limit ?", limite));
+            } else {
+                ctx.json(db.lista("select id, canal, destino, asunto, mensaje, estado, visita_id, cobro_id, creada_en from notificaciones"
+                        + " where usuario_id = ? order by creada_en desc limit ?", u.id(), limite));
+            }
+        });
+        app.get("/api/avisos/estado", ctx -> ctx.json(avisos.estado()));
+        app.get("/api/kpis", this::kpis);
+    }
+
+    // ------------------------------------------------------------- consultas
+
+    static final String SQL_VISITA = "select v.id, v.solicitud_id, v.vivienda_id, vi.codigo as vivienda_codigo, v.maestro_id,"
+            + " m.nombre as maestro, m.especialidad, v.cliente_id, c.nombre as cliente, to_char(v.fecha, 'YYYY-MM-DD') as fecha,"
+            + " to_char(v.hora, 'HH24:MI') as hora, v.estado, v.urgente, v.direccion, v.unidad, v.telefono, v.notas,"
+            + " v.confirmacion_cliente, v.creada_por, v.confirmada_por, v.creada_en, v.realizada_en, s.descripcion, s.motivo_urgencia"
+            + " from visitas v join usuarios m on m.id = v.maestro_id left join usuarios c on c.id = v.cliente_id"
+            + " left join viviendas vi on vi.id = v.vivienda_id left join solicitudes s on s.id = v.solicitud_id";
+
+    private void visitas(Context ctx) {
+        cerrarVencidas();
+        Usuario u = usuario(ctx);
+        String estado = ctx.queryParam("estado");
+        String filtro;
+        Object[] p;
+        if (u.es("inmobiliaria", "admin")) {
+            filtro = " where (?::text is null or v.estado = ?)";
+            p = new Object[]{estado, estado};
+        } else if ("maestro".equals(u.rol())) {
+            filtro = " where v.maestro_id = ? and (?::text is null or v.estado = ?)";
+            p = new Object[]{u.id(), estado, estado};
+        } else {
+            filtro = " where (v.cliente_id = ? or v.vivienda_id = any(?::text[])) and (?::text is null or v.estado = ?)";
+            p = new Object[]{u.id(), Acceso.arreglo(Acceso.viviendas(db, u)), estado, estado};
+        }
+        ctx.json(db.lista(SQL_VISITA + filtro + " order by v.urgente desc, v.fecha, v.hora", p));
+    }
+
+    Map<String, Object> visita(String id) {
+        Map<String, Object> v = db.uno(SQL_VISITA + " where v.id = ?", id);
+        if (v == null) throw new Falla(404, "Visita no encontrada");
+        return v;
+    }
+
+    private Map<String, Object> visitaVisible(Context ctx, String id) {
+        Map<String, Object> v = visita(id);
+        Usuario u = usuario(ctx);
+        if (u.es("inmobiliaria")) return v;
+        if ("maestro".equals(u.rol()) && u.id().equals(v.get("maestroId"))) return v;
+        if (u.id().equals(v.get("clienteId")) || Acceso.viviendas(db, u).contains(v.get("viviendaId"))) return v;
+        throw new Falla(404, "Visita no encontrada");
+    }
+
+    // ----------------------------------------------------------------- agendar
+
+    private void agendar(Context ctx) {
+        Usuario u = rol(ctx, "propietario", "inmobiliaria", "arrendatario");
+        Map<String, Object> b = cuerpo(ctx);
+        String maestro = texto(b, "maestroId", true);
+        LocalDate fecha = LocalDate.parse(texto(b, "fecha", true));
+        LocalTime hora = LocalTime.parse(texto(b, "hora", true));
+        String vivienda = texto(b, "viviendaId", false);
+        String solicitud = texto(b, "solicitudId", false);
+        String direccion = texto(b, "direccion", true);
+        String unidad = texto(b, "unidad", true);
+        String telefono = texto(b, "telefono", true);
+        String notas = texto(b, "notas", false);
+        if (direccion.length() > 200 || unidad.length() > 60 || telefono.length() > 20 || (notas != null && notas.length() > 1000)) {
+            throw new Falla(400, "Datos de la visita demasiado largos");
+        }
+        if (!telefono.replaceAll("[^0-9]", "").matches("\\d{8,12}")) throw new Falla(400, "Teléfono inválido");
+
+        String cliente = u.es("inmobiliaria") ? texto(b, "clienteId", false) : u.id();
+        if (Acceso.restringido(u)) {
+            List<String> mias = Acceso.viviendas(db, u);
+            if (vivienda == null && !mias.isEmpty()) vivienda = mias.get(0);
+            if (vivienda != null && !mias.contains(vivienda)) throw new Falla(403, "Esa vivienda no es tuya");
+            if (solicitud != null) {
+                Map<String, Object> s = db.uno("select vivienda_id from solicitudes where id = ?", solicitud);
+                if (s == null || !mias.contains(s.get("viviendaId"))) throw new Falla(403, "Ese reclamo no es tuyo");
+            }
+        }
+        validarBloque(maestro, fecha, hora);
+
+        String id = insertarVisita(solicitud, vivienda, maestro, cliente, fecha, hora, "agendada", false, direccion, unidad,
+                telefono, notas, u.id());
+        if (solicitud != null) {
+            db.ejecutar("update solicitudes set estado = 'agendada' where id = ? and estado not in ('cerrada','rechazada')", solicitud);
+        }
+        Map<String, Object> v = visita(id);
+        avisarAgendada(v);
+        ctx.status(201).json(v);
+    }
+
+    void validarBloque(String maestro, LocalDate fecha, LocalTime hora) {
+        if (!Calendario.BLOQUES.contains(hora)) throw new Falla(400, "Elige un bloque: 9:00, 11:00, 13:00 o 15:00");
+        if (Calendario.finDeSemana(fecha)) throw new Falla(400, "Los maestros atienden de lunes a viernes");
+        String fer = cal.feriado(fecha);
+        if (fer != null) throw new Falla(400, "Ese día es feriado (" + fer + ")");
+        if (fecha.atTime(hora).isBefore(Calendario.ahora())) throw new Falla(400, "Ese bloque ya pasó");
+        if (db.uno("select 1 as ok from usuarios where id = ? and rol = 'maestro' and activo", maestro) == null) {
+            throw new Falla(400, "Maestro desconocido");
+        }
+        if (db.uno("select 1 as ok from disponibilidad_maestro where maestro_id = ? and dia_semana = ? and hora = ?::time",
+                maestro, fecha.getDayOfWeek().getValue(), hora.toString()) == null) {
+            throw new Falla(409, "El maestro no atiende en ese bloque");
+        }
+        if (db.uno("select 1 as ok from visitas where maestro_id = ? and fecha = ?::date and hora = ?::time"
+                + " and estado in ('propuesta','agendada','realizada')", maestro, fecha.toString(), hora.toString()) != null) {
+            throw new Falla(409, "Ese bloque ya está ocupado");
+        }
+    }
+
+    private String insertarVisita(String solicitud, String vivienda, String maestro, String cliente, LocalDate fecha, LocalTime hora,
+                                  String estado, boolean urgente, String direccion, String unidad, String telefono, String notas,
+                                  String creadaPor) {
+        try {
+            Map<String, Object> r = db.uno("insert into visitas (solicitud_id, vivienda_id, maestro_id, cliente_id, fecha, hora, estado,"
+                    + " urgente, direccion, unidad, telefono, notas, creada_por) values (?, ?, ?, ?, ?::date, ?::time, ?, ?, ?, ?, ?, ?, ?)"
+                    + " returning id", solicitud, vivienda, maestro, cliente, fecha.toString(), hora.toString(), estado, urgente,
+                    direccion, unidad, telefono, notas, creadaPor);
+            return (String) r.get("id");
+        } catch (RuntimeException e) {
+            if (String.valueOf(e.getMessage()).contains("visitas_bloque_ocupado")) throw new Falla(409, "Ese bloque ya está ocupado");
+            throw e;
+        }
+    }
+
+    private void avisarAgendada(Map<String, Object> v) {
+        String cuando = cuando(v);
+        avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Visita agendada",
+                "Garantía Viva: su visita quedó agendada para el " + cuando + " con " + v.get("maestro") + " ("
+                        + v.get("especialidad") + "). Dirección: " + v.get("direccion") + ", " + v.get("unidad")
+                        + ". Le llamaremos para confirmar.", (String) v.get("id"), null);
+        avisos.aUsuario((String) v.get("maestroId"), List.of("whatsapp"), "Nueva visita",
+                "Garantía Viva: nueva visita el " + cuando + " en " + v.get("direccion") + ", " + v.get("unidad") + ".",
+                (String) v.get("id"), null);
+    }
+
+    static String cuando(Map<String, Object> v) {
+        LocalDate f = LocalDate.parse((String) v.get("fecha"));
+        return f.format(DIA) + " a las " + v.get("hora");
+    }
+
+    // -------------------------------------------------------------- urgencias
+
+    /**
+     * Reclamo urgente: alerta crítica y visita PROPUESTA en el primer bloque libre
+     * (hoy si es hábil y queda horario; si no, el siguiente día hábil a primera hora).
+     * El trabajador la confirma o la cambia: tiene la última palabra.
+     */
+    Map<String, Object> proponerUrgente(String solicitudId, String motivo) {
+        Map<String, Object> s = db.uno("select s.id, s.vivienda_id, s.descripcion, v.codigo, v.direccion, v.propietario_id"
+                + " from solicitudes s join viviendas v on v.id = s.vivienda_id where s.id = ?", solicitudId);
+        if (s == null) return null;
+        db.ejecutar("update solicitudes set urgente = true, motivo_urgencia = ? where id = ?", motivo, solicitudId);
+
+        LocalDateTime ahora = Calendario.ahora();
+        LocalDate hoy = ahora.toLocalDate();
+        boolean habilHoy = cal.habil(hoy);
+        String feriadoHoy = cal.feriado(hoy);
+        LocalDateTime desde = habilHoy ? ahora.plusHours(1) : cal.siguienteHabil(hoy).atStartOfDay();
+
+        String clave = Urgencia.especialidad((String) s.get("descripcion"));
+        List<String> preferidos = new ArrayList<>();
+        for (Map<String, Object> m : db.lista("select id from usuarios where rol = 'maestro' and activo and especialidad ilike ?",
+                "%" + clave + "%")) {
+            preferidos.add((String) m.get("id"));
+        }
+        Map<String, Object> bloque = cal.primerBloque(desde, preferidos);
+
+        String porque = habilHoy ? "hoy es día hábil"
+                : (feriadoHoy != null ? "hoy es feriado (" + feriadoHoy + ")" : "hoy es fin de semana");
+        String texto = "Reclamo urgente en " + s.get("codigo") + ": " + s.get("descripcion");
+        db.ejecutar("insert into alertas (vivienda_id, tipo, severidad, mensaje, fecha) values (?, 'reclamo_urgente', 'critica', ?, ?::date)"
+                + " on conflict do nothing", s.get("viviendaId"), texto, hoy.toString());
+
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("urgente", true);
+        r.put("motivo", motivo);
+        r.put("contexto", porque);
+        if (bloque == null) {
+            r.put("mensaje", "Urgencia registrada. No quedan bloques libres esta semana: postventa la asignará a mano.");
+            avisarTrabajadores("Reclamo urgente sin bloque libre", texto + ". No hay bloques libres: asígnalo a mano.", null);
+            return r;
+        }
+        LocalDate fecha = LocalDate.parse((String) bloque.get("fecha"));
+        LocalTime hora = LocalTime.parse((String) bloque.get("hora"));
+        String visitaId = insertarVisita(solicitudId, (String) s.get("viviendaId"), (String) bloque.get("maestroId"),
+                (String) s.get("propietarioId"), fecha, hora, "propuesta", true, (String) s.get("direccion"), (String) s.get("codigo"),
+                null, motivo, "agente");
+        Map<String, Object> v = visita(visitaId);
+        r.put("visita", v);
+        r.put("mensaje", "Marcado como URGENTE (" + porque + "). Propuse la visita del " + cuando(v) + " con " + v.get("maestro")
+                + ". Postventa la confirma o la cambia.");
+        avisarTrabajadores("Urgencia: confirma la visita propuesta",
+                texto + ". Propuesta: " + cuando(v) + " con " + v.get("maestro") + ". Entra a Agenda para confirmarla.", visitaId);
+        avisos.aUsuario((String) s.get("propietarioId"), AVISO_CLIENTE, "Recibimos su urgencia",
+                "Garantía Viva: recibimos su urgencia. Propusimos la visita del " + cuando(v) + " a primera hora disponible."
+                        + " Postventa la confirmará y le llamaremos.", visitaId, null);
+        return r;
+    }
+
+    private void avisarTrabajadores(String asunto, String mensaje, String visitaId) {
+        for (Map<String, Object> t : db.lista("select id from usuarios where rol = 'trabajador' and activo")) {
+            avisos.aUsuario((String) t.get("id"), List.of("whatsapp", "email"), asunto, mensaje, visitaId, null);
+        }
+    }
+
+    // --------------------------------------------------- acciones de la visita
+
+    private void confirmar(Context ctx) {
+        Usuario u = rol(ctx, "inmobiliaria");
+        Map<String, Object> v = visita(ctx.pathParam("id"));
+        if (!"propuesta".equals(v.get("estado"))) throw new Falla(409, "Solo se confirman visitas propuestas");
+        db.ejecutar("update visitas set estado = 'agendada', confirmada_por = ? where id = ?", u.id(), v.get("id"));
+        if (v.get("solicitudId") != null) {
+            db.ejecutar("update solicitudes set estado = 'agendada' where id = ? and estado not in ('cerrada','rechazada')",
+                    v.get("solicitudId"));
+        }
+        Map<String, Object> nueva = visita((String) v.get("id"));
+        avisarAgendada(nueva);
+        llamarCliente(nueva);
+        ctx.json(nueva);
+    }
+
+    private void reasignar(Context ctx) {
+        rol(ctx, "inmobiliaria");
+        Map<String, Object> v = visita(ctx.pathParam("id"));
+        if (!List.of("propuesta", "agendada").contains(v.get("estado"))) throw new Falla(409, "La visita ya no se puede cambiar");
+        Map<String, Object> b = cuerpo(ctx);
+        String maestro = texto(b, "maestroId", true);
+        LocalDate fecha = LocalDate.parse(texto(b, "fecha", true));
+        LocalTime hora = LocalTime.parse(texto(b, "hora", true));
+        boolean mismo = maestro.equals(v.get("maestroId")) && fecha.toString().equals(v.get("fecha"))
+                && hora.toString().equals(v.get("hora"));
+        if (!mismo) {
+            db.tx(() -> {
+                db.ejecutar("update visitas set estado = 'cancelada', cancelada_en = now() where id = ?", v.get("id"));
+                validarBloque(maestro, fecha, hora);
+                db.ejecutar("update visitas set maestro_id = ?, fecha = ?::date, hora = ?::time, estado = ?, cancelada_en = null,"
+                        + " confirmacion_cliente = 'pendiente' where id = ?", maestro, fecha.toString(), hora.toString(),
+                        v.get("estado"), v.get("id"));
+                return null;
+            });
+        }
+        Map<String, Object> nueva = visita((String) v.get("id"));
+        if ("agendada".equals(nueva.get("estado"))) avisarAgendada(nueva);
+        ctx.json(nueva);
+    }
+
+    private void realizada(Context ctx) {
+        Usuario u = usuario(ctx);
+        Map<String, Object> v = visita(ctx.pathParam("id"));
+        boolean suya = "maestro".equals(u.rol()) && u.id().equals(v.get("maestroId"));
+        if (!suya && !u.es("inmobiliaria")) throw new Falla(403, "Solo el maestro de la visita o postventa");
+        if (!"agendada".equals(v.get("estado"))) throw new Falla(409, "Solo se cierran visitas agendadas");
+        java.time.LocalDateTime inicio = LocalDate.parse((String) v.get("fecha")).atTime(LocalTime.parse((String) v.get("hora")));
+        if (Calendario.ahora().isBefore(inicio)) throw new Falla(409, "La visita aún no empieza: se marca realizada después de la hora agendada");
+        String obs = texto(cuerpo(ctx), "observaciones", false);
+        cerrar(v, obs, u.id());
+        ctx.json(visita((String) v.get("id")));
+    }
+
+    private void cancelar(Context ctx) {
+        Map<String, Object> v = visitaVisible(ctx, ctx.pathParam("id"));
+        if (!List.of("propuesta", "agendada").contains(v.get("estado"))) throw new Falla(409, "La visita ya no se puede cancelar");
+        db.ejecutar("update visitas set estado = 'cancelada', cancelada_en = now() where id = ?", v.get("id"));
+        avisos.aUsuario((String) v.get("maestroId"), List.of("whatsapp"), "Visita cancelada",
+                "Garantía Viva: se canceló la visita del " + cuando(v) + ". El bloque quedó libre.", (String) v.get("id"), null);
+        ctx.json(visita((String) v.get("id")));
+    }
+
+    private void llamar(Context ctx) {
+        Map<String, Object> v = visitaVisible(ctx, ctx.pathParam("id"));
+        if (!"agendada".equals(v.get("estado"))) throw new Falla(409, "Solo se confirman visitas agendadas");
+        String id = llamarCliente(v);
+        ctx.json(Map.of("notificacionId", id, "modo", avisos.estado().get("llamada")));
+    }
+
+    private String llamarCliente(Map<String, Object> v) {
+        String telefono = (String) v.get("telefono");
+        if ((telefono == null || telefono.isBlank()) && v.get("clienteId") != null) {
+            Map<String, Object> c = db.uno("select telefono from usuarios where id = ?", v.get("clienteId"));
+            telefono = c == null ? null : (String) c.get("telefono");
+        }
+        String texto = "Hola, le llamamos de Garantía Viva. Tiene una visita del maestro " + v.get("maestro") + " el " + cuando(v) + ".";
+        return avisos.llamarConfirmacion(v, telefono, texto);
+    }
+
+    Map<String, Object> registrarRespuesta(String visitaId, String digito, String via) {
+        Map<String, Object> v = visita(visitaId);
+        String nuevo = "1".equals(digito) ? "confirmada" : "rechazada";
+        db.ejecutar("update visitas set confirmacion_cliente = ? where id = ?", nuevo, visitaId);
+        db.ejecutar("insert into notificaciones (canal, usuario_id, asunto, mensaje, estado, proveedor, visita_id)"
+                + " values ('llamada', ?, 'Respuesta a la llamada', ?, 'respondida', ?, ?)", v.get("clienteId"),
+                "Marcó " + digito + ": " + ("1".equals(digito) ? "confirma la visita" : "pide cambiar la hora"), via, visitaId);
+        if (!"1".equals(digito)) {
+            avisarTrabajadores("El cliente pide cambiar la hora",
+                    "La visita del " + cuando(v) + " en " + v.get("viviendaCodigo") + " necesita otra hora.", visitaId);
+        }
+        return visita(visitaId);
+    }
+
+    private void respuestaTwilio(Context ctx) {
+        String visitaId = ctx.queryParam("visita");
+        Map<String, String> params = new LinkedHashMap<>();
+        ctx.formParamMap().forEach((k, vs) -> params.put(k, vs.isEmpty() ? "" : vs.get(0)));
+        String url = avisos.urlPublica() + "/api/twilio/voz?visita=" + visitaId;
+        if (!avisos.firmaTwilioValida(url, params, ctx.header("X-Twilio-Signature"))) {
+            ctx.status(403).result("Firma inválida");
+            return;
+        }
+        String digito = params.getOrDefault("Digits", "");
+        String voz;
+        try {
+            registrarRespuesta(visitaId, digito, "twilio");
+            voz = "1".equals(digito) ? "Gracias. Su visita quedó confirmada. Hasta pronto."
+                    : "Entendido. Postventa le contactará para cambiar la hora. Hasta pronto.";
+        } catch (Falla f) {
+            voz = "No encontramos la visita. Hasta pronto.";
+        }
+        ctx.contentType("text/xml").result("<Response><Say language=\"es-MX\">" + voz + "</Say></Response>");
+    }
+
+    // ------------------------------------------------------- cierre automático
+
+    /** Visitas agendadas cuya hora ya terminó: quedan realizadas y se envía el respaldo. */
+    void cerrarVencidas() {
+        long t = System.currentTimeMillis();
+        if (t - ultimoCierre < 30_000) return;
+        ultimoCierre = t;
+        String ahora = Calendario.ahora().toString();
+        for (Map<String, Object> f : db.lista("select id from visitas where estado = 'agendada'"
+                + " and (fecha + hora + interval '" + Calendario.DURACION_MIN + " minutes') < ?::timestamp", ahora)) {
+            try {
+                cerrar(visita((String) f.get("id")), null, "sistema");
+            } catch (RuntimeException e) {
+                System.err.println("cierre de visita falló: " + e.getMessage());
+            }
+        }
+    }
+
+    private void cerrar(Map<String, Object> v, String observaciones, String por) {
+        db.ejecutar("update visitas set estado = 'realizada', realizada_en = now(),"
+                + " notas = coalesce(?, notas) where id = ? and estado = 'agendada'", observaciones, v.get("id"));
+        if (v.get("solicitudId") != null) {
+            db.ejecutar("update solicitudes set estado = 'cerrada' where id = ?", v.get("solicitudId"));
+            db.ejecutar("update ordenes set estado = 'cerrada', cerrada_en = now(), fecha_visita = ?::date,"
+                    + " observaciones = coalesce(?, observaciones) where solicitud_id = ? and estado <> 'cerrada'",
+                    v.get("fecha"), observaciones, v.get("solicitudId"));
+        }
+        String resumen = "Respaldo Garantía Viva: la visita del " + cuando(v) + " con " + v.get("maestro") + " en "
+                + v.get("direccion") + ", " + v.get("unidad") + " quedó REALIZADA"
+                + (v.get("descripcion") != null ? ". Solicitud resuelta: " + v.get("descripcion") : "")
+                + ". Código: " + v.get("id") + ".";
+        avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Su solicitud fue resuelta", resumen, (String) v.get("id"), null);
+        avisarTrabajadores("Visita realizada (" + v.get("viviendaCodigo") + ")", resumen + " Cerrada por: " + por + ".",
+                (String) v.get("id"));
+    }
+
+    // ------------------------------------------------------------ disponibilidad
+
+    private String maestroEditable(Context ctx) {
+        Usuario u = usuario(ctx);
+        String id = ctx.pathParam("id");
+        if ("maestro".equals(u.rol()) && u.id().equals(id)) return id;
+        if (u.es("inmobiliaria", "admin")) return id;
+        throw new Falla(403, "Solo el maestro o postventa ven esta agenda");
+    }
+
+    @SuppressWarnings("unchecked")
+    private void guardarDisponibilidad(Context ctx) {
+        String id = maestroEditable(ctx);
+        Object lista = cuerpo(ctx).get("bloques");
+        if (!(lista instanceof List<?> bloques) || bloques.size() > 40) throw new Falla(400, "Envía la lista de bloques");
+        db.tx(() -> {
+            db.ejecutar("delete from disponibilidad_maestro where maestro_id = ?", id);
+            for (Object o : bloques) {
+                Map<String, Object> b = (Map<String, Object>) o;
+                int dia = ((Number) b.get("diaSemana")).intValue();
+                LocalTime h = LocalTime.parse(String.valueOf(b.get("hora")));
+                if (dia < 1 || dia > 5 || !Calendario.BLOQUES.contains(h)) throw new Falla(400, "Bloque inválido");
+                db.ejecutar("insert into disponibilidad_maestro (maestro_id, dia_semana, hora) values (?, ?, ?::time)"
+                        + " on conflict do nothing", id, dia, h.toString());
+            }
+            return null;
+        });
+        ctx.json(db.lista("select dia_semana, to_char(hora, 'HH24:MI') as hora from disponibilidad_maestro where maestro_id = ?"
+                + " order by dia_semana, hora", id));
+    }
+
+    // -------------------------------------------------------------------- KPIs
+
+    /** Métricas de la inmobiliaria según el rol: postventa ve todo, el cliente sus propiedades. */
+    private void kpis(Context ctx) {
+        cerrarVencidas();
+        Usuario u = usuario(ctx);
+        Map<String, Object> r = new LinkedHashMap<>();
+        if (u.es("inmobiliaria", "admin")) {
+            r.put("alcance", "inmobiliaria");
+            r.put("reclamos", db.uno("select count(*) filter (where estado not in ('cerrada','rechazada')) as abiertos,"
+                    + " count(*) filter (where urgente and estado not in ('cerrada','rechazada')) as urgentes_abiertos,"
+                    + " count(*) filter (where estado = 'cerrada') as cerrados, count(*) as total,"
+                    + " count(*) filter (where creada_en > now() - interval '30 days') as ultimos_30_dias from solicitudes"));
+            r.put("decisiones", db.uno("select count(*) filter (where estado = 'automatica') as automaticas,"
+                    + " count(*) filter (where estado = 'pendiente') as pendientes_revision,"
+                    + " round(avg(confianza)::numeric, 2) as confianza_promedio,"
+                    + " coalesce(sum(costo_real), 0) as costo_real_total, coalesce(sum(costo_estimado), 0) as costo_estimado_total"
+                    + " from decisiones"));
+            r.put("tiempoCierreDias", db.uno("select round(avg(extract(epoch from (o.cerrada_en - s.creada_en)) / 86400)::numeric, 1)"
+                    + " as promedio from ordenes o join solicitudes s on s.id = o.solicitud_id where o.cerrada_en is not null"));
+            r.put("visitas", db.uno("select count(*) filter (where estado = 'propuesta') as propuestas_por_confirmar,"
+                    + " count(*) filter (where estado = 'agendada') as agendadas, count(*) filter (where estado = 'realizada') as realizadas,"
+                    + " count(*) filter (where estado = 'agendada' and confirmacion_cliente = 'confirmada') as confirmadas_por_cliente"
+                    + " from visitas"));
+            r.put("ocupacionMaestros", db.lista("select m.nombre, m.especialidad,"
+                    + " count(v.id) filter (where v.estado in ('propuesta','agendada') and v.fecha between current_date and current_date + 6)"
+                    + " as visitas_proximos_7_dias, count(v.id) filter (where v.estado = 'realizada') as realizadas"
+                    + " from usuarios m left join visitas v on v.maestro_id = m.id where m.rol = 'maestro' group by m.id, m.nombre,"
+                    + " m.especialidad order by m.nombre"));
+            r.put("cobros", db.uno("select count(*) filter (where estado = 'atrasado') as atrasados,"
+                    + " coalesce(sum(monto) filter (where estado = 'atrasado'), 0) as monto_atrasado,"
+                    + " coalesce(sum(monto) filter (where estado = 'pagado' and date_trunc('month', pagado_en) = date_trunc('month', now())), 0)"
+                    + " as recaudado_mes, count(*) filter (where estado = 'pendiente') as pendientes from cobros_estado"));
+            r.put("alertasCriticas", db.uno("select count(*) as total from alertas where severidad = 'critica'"));
+        } else {
+            List<String> mias = Acceso.viviendas(db, u);
+            Object arr = Acceso.arreglo(mias);
+            r.put("alcance", "mis propiedades");
+            r.put("propiedades", mias.size());
+            r.put("reclamos", db.uno("select count(*) filter (where estado not in ('cerrada','rechazada')) as abiertos,"
+                    + " count(*) filter (where estado = 'cerrada') as cerrados from solicitudes where vivienda_id = any(?::text[])", arr));
+            r.put("visitas", db.uno("select count(*) filter (where estado in ('propuesta','agendada')) as proximas,"
+                    + " count(*) filter (where estado = 'realizada') as realizadas from visitas where vivienda_id = any(?::text[])", arr));
+            r.put("cobros", db.uno("select count(*) filter (where estado = 'atrasado') as atrasados,"
+                    + " coalesce(sum(monto) filter (where estado <> 'pagado'), 0) as por_pagar,"
+                    + " coalesce(sum(monto) filter (where estado = 'pagado' and tipo = 'arriendo'), 0) as arriendos_cobrados"
+                    + " from cobros_estado where vivienda_id = any(?::text[])", arr));
+        }
+        ctx.json(r);
+    }
+
+    static int parseInt(String v, int defecto) {
+        try {
+            return v == null ? defecto : Integer.parseInt(v);
+        } catch (NumberFormatException e) {
+            return defecto;
+        }
+    }
+}

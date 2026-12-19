@@ -21,7 +21,7 @@ module Agro
                                        Logger: WEBrick::Log.new($stderr, WEBrick::Log::WARN))
       # En Vercel la ruta pública /agente/* llega con su prefijo; en local, sin él.
       ['', '/agente'].each do |base|
-        server.mount_proc("#{base}/salud") { |_req, res| responder(res, 200, ok: true, modelo: @config.modelo, proveedor: @config.proveedor, claveAnthropic: !@config.anthropic_api_key.to_s.empty?) }
+        server.mount_proc("#{base}/salud") { |_req, res| responder(res, 200, ok: true, modelo: @config.modelo, modeloCaro: @config.modelo_caro, langsmith: !ENV['LANGSMITH_API_KEY'].to_s.empty?, proveedor: @config.proveedor, claveAnthropic: !@config.anthropic_api_key.to_s.empty?) }
         server.mount_proc("#{base}/procesar") { |req, res| manejar(req, res) { procesar(req) } }
         server.mount_proc("#{base}/revision") { |req, res| manejar(req, res) { { alertas: @revision.ejecutar.size } } }
         server.mount_proc("#{base}/chat") { |req, res| manejar(req, res) { chatear(req) } }

@@ -52,14 +52,22 @@ class ConversacionTest < Minitest::Test
     refute_includes nombres('cliente'), 'ver_pendientes'
     assert_includes nombres('trabajador'), 'ver_pendientes'
     refute_includes nombres('trabajador'), 'registrar_reclamo'
-    assert_equal ['buscar_manual'], nombres('admin')
+    assert_equal %w[buscar_manual ver_kpis], nombres('admin')
+    assert_includes nombres('cliente'), 'agendar_visita'
+    assert_includes nombres('arrendatario'), 'ver_cobros'
+    refute_includes nombres('arrendatario'), 'ver_kpis'
+    assert_equal %w[buscar_manual ver_visitas], nombres('maestro')
+    assert_includes nombres('trabajador'), 'marcar_urgente'
+    refute_includes nombres('cliente'), 'marcar_urgente'
   end
 
-  def test_cliente_solo_consulta_su_propia_vivienda
+  # Sin id usa la vivienda propia; con id (clientes con varias propiedades) la API valida que sea suya.
+  def test_cliente_consulta_su_vivienda_por_defecto
     api = ApiChat.new
     herramienta = Agro::Herramientas::VerVivienda.new(api, { 'viviendaId' => 'viv-504' })
-    r = herramienta.execute(vivienda_id: 'viv-302')
-    assert_equal ['viv-504'], api.pedidas
+    r = herramienta.execute
+    herramienta.execute(vivienda_id: 'viv-pub-1')
+    assert_equal %w[viv-504 viv-pub-1], api.pedidas
     refute r[:vivienda].key?('secreto')
   end
 

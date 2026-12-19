@@ -6,14 +6,18 @@ const DESCRIPCION = {
   superadmin: 'Define cómo se comporta. Lo que escribas en sus instrucciones se suma a sus reglas.',
   admin: 'Clasifica los reclamos. El superadmin define su comportamiento; tú gestionas quién accede.',
   trabajador: 'Pregúntale qué priorizar: ve la bandeja, las órdenes y las alertas con tus permisos.',
-  cliente: 'Cuéntale qué falla en tu vivienda: registra el reclamo, revisa tu garantía y responde con el manual.',
+  cliente: 'Cuéntale qué falla en tu vivienda: registra el reclamo, revisa tu garantía, agenda una visita y te dice cómo van tus arriendos.',
+  arrendatario: 'Cuéntale qué falla en la casa: registra el reclamo y agenda la visita. También te dice qué cuentas tienes pendientes.',
+  maestro: 'Pregúntale por tus visitas del día o por el manual de la vivienda antes de llegar.',
 };
 
 const SUGERENCIAS = {
-  cliente: ['¿Qué garantías tengo vigentes?', 'Tengo hongos en el baño, ¿qué hago?', 'Se filtra agua bajo el lavaplatos'],
-  trabajador: ['¿Qué espera mi aprobación?', '¿Qué alertas hay hoy?', 'Resume las órdenes abiertas'],
+  cliente: ['¿Qué garantías tengo vigentes?', '¿Mis arrendatarios están al día?', 'Se filtra agua bajo el lavaplatos'],
+  trabajador: ['¿Qué espera mi aprobación?', '¿Qué visitas urgentes hay?', '¿Cuántos cobros atrasados tenemos?'],
   superadmin: ['¿Qué espera aprobación?', '¿Qué alertas hay hoy?', '¿Qué dice el manual sobre ventanas?'],
-  admin: ['¿Qué dice el manual sobre hongos?'],
+  admin: ['¿Cómo van los indicadores?', '¿Qué dice el manual sobre hongos?'],
+  arrendatario: ['¿Qué cuentas tengo pendientes?', 'Se rompió la llave de la ducha', '¿Qué horas hay para una visita?'],
+  maestro: ['¿Qué visitas tengo esta semana?', '¿Qué dice el manual sobre el calefont?'],
 };
 
 const NOMBRE_HERRAMIENTA = {
@@ -25,6 +29,13 @@ const NOMBRE_HERRAMIENTA = {
   ver_pendientes: 'bandeja',
   ver_alertas: 'alertas',
   ver_ordenes: 'órdenes',
+  ver_kpis: 'indicadores',
+  ver_bloques: 'horas disponibles',
+  agendar_visita: 'agendó una visita',
+  ver_visitas: 'visitas',
+  ver_propiedades: 'propiedades',
+  ver_cobros: 'cobros',
+  marcar_urgente: 'marcó urgente',
 };
 
 // Panel lateral del agente: conversación con Claude y sus herramientas, que

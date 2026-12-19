@@ -45,6 +45,17 @@ function MockAuth({ children }) {
 const CLAVE_SESION = 'agro.sesion';
 const leerSesion = () => JSON.parse(sessionStorage.getItem(CLAVE_SESION) || 'null');
 
+async function postCuenta(path, body) {
+  const res = await fetch(`/api/cuentas/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const datos = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(datos.error || `No se pudo ${path === 'entrar' ? 'entrar' : 'crear la cuenta'} (${res.status})`);
+  return datos;
+}
+
 async function postDemo(path, body) {
   const res = await fetch(`/api/demo/${path}`, {
     method: 'POST',
@@ -67,6 +78,17 @@ function DemoAuth({ children }) {
       cargando: false,
       entrar: async (u) => {
         const s = await postDemo('sesion', { usuarioId: u.id });
+        sessionStorage.setItem(CLAVE_SESION, JSON.stringify(s));
+        setSesion(s);
+      },
+      // Login real con correo y contraseña (la API verifica el hash bcrypt)
+      entrarConClave: async (email, clave) => {
+        const s = await postCuenta('entrar', { email, clave });
+        sessionStorage.setItem(CLAVE_SESION, JSON.stringify(s));
+        setSesion(s);
+      },
+      registrar: async (datos) => {
+        const s = await postCuenta('registro', datos);
         sessionStorage.setItem(CLAVE_SESION, JSON.stringify(s));
         setSesion(s);
       },

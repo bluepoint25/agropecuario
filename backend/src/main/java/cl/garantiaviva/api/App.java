@@ -64,6 +64,9 @@ public final class App {
     private final Algorithm firma;
     private final String agentToken;
     private final boolean demoAbierto;
+    private final Cuentas cuentas;
+    private Agenda agenda;
+    private DatosPublicos datos;
 
     App(Db db, Servicios srv, String jwtSecret, String agentToken, boolean demoAbierto) {
         this.db = db;
@@ -71,6 +74,7 @@ public final class App {
         this.firma = Algorithm.HMAC256(jwtSecret);
         this.agentToken = agentToken;
         this.demoAbierto = demoAbierto;
+        this.cuentas = new Cuentas(db, firma);
     }
 
     public static void main(String[] args) {
@@ -109,6 +113,26 @@ public final class App {
 
         app.before("/api/*", this::autenticar);
 
+        Map<String, String> env = System.getenv();
+        Calendario cal = new Calendario(db);
+        Avisos avisos = new Avisos(db, json, env);
+        Arriendos arriendos = new Arriendos(db, json, avisos, cuentas, env);
+        agenda = new Agenda(db, cal, avisos);
+        datos = new DatosPublicos(db, json, arriendos, env);
+        cuentas.registrar(app);
+        agenda.registrar(app);
+        arriendos.registrar(app);
+        datos.registrar(app);
+        // Al partir: si faltan los datos públicos o la demo armada, se cargan en segundo plano
+        Thread.ofVirtual().start(() -> {
+            try {
+                datos.asegurarDatos();
+                if (db.uno("select 1 as ok from viviendas where id = 'viv-pub-1'") == null) datos.armarDemo();
+            } catch (RuntimeException e) {
+                System.err.println("Carga inicial de datos públicos: " + e.getMessage());
+            }
+        });
+
         app.get("/api/salud", ctx -> ctx.json(Map.of("ok", true)));
 
         // --- Demostración: sesiones por rol, sin contraseñas ---
@@ -116,6 +140,7 @@ public final class App {
         app.post("/api/demo/reiniciar", ctx -> {
             soloDemo();
             db.uno("select 1 as ok from (select reiniciar_demo()) x");
+            datos.armarDemo();
             ctx.json(Map.of("ok", true));
         });
 
@@ -139,6 +164,18 @@ public final class App {
         app.post("/api/solicitudes", this::crearSolicitud);
         app.get("/api/solicitudes/{id}", ctx -> ctx.json(detalleSolicitud(ctx, ctx.pathParam("id"))));
         app.post("/api/solicitudes/{id}/analizar", this::analizar);
+        // El agente (o postventa) marca urgente lo que la regla de palabras no detectó
+        app.post("/api/solicitudes/{id}/urgente", ctx -> {
+            rol(ctx, "inmobiliaria", "agente");
+            Map<String, Object> s = db.uno("select id, urgente from solicitudes where id = ?", ctx.pathParam("id"));
+            if (s == null) throw new Falla(404, "Solicitud no encontrada");
+            if (Boolean.TRUE.equals(s.get("urgente"))) {
+                ctx.json(Map.of("urgente", true, "mensaje", "Ya estaba marcada como urgente"));
+                return;
+            }
+            String motivo = texto(cuerpo(ctx), "motivo", true);
+            ctx.json(agenda.proponerUrgente((String) s.get("id"), motivo.length() > 300 ? motivo.substring(0, 300) : motivo));
+        });
 
         app.post("/api/archivos/url-subida", this::urlSubida);
         app.get("/api/manual/buscar", this::buscarManual);
@@ -189,7 +226,8 @@ public final class App {
         app.put("/api/agente/instrucciones", this::guardarInstrucciones);
         app.get("/api/usuarios", ctx -> {
             rol(ctx, "admin", "superadmin");
-            ctx.json(db.lista("select id, nombre, email, rol, empresa_id, vivienda_id from usuarios order by nombre"));
+            ctx.json(db.lista("select id, nombre, email, rol, empresa_id, vivienda_id, telefono, especialidad, activo,"
+                    + " clave_hash is not null as con_clave from usuarios order by rol, nombre"));
         });
         app.put("/api/usuarios/{id}/rol", this::cambiarRol);
         app.post("/api/agente/chat", this::chat);
@@ -215,7 +253,8 @@ public final class App {
 
     private void autenticar(Context ctx) {
         String path = ctx.path();
-        if (path.equals("/api/salud") || path.startsWith("/api/demo/")) return;
+        if (path.equals("/api/salud") || path.startsWith("/api/demo/") || path.equals("/api/cuentas/entrar")
+                || path.equals("/api/cuentas/registro") || path.startsWith("/api/twilio/") || path.equals("/api/pagos/mercadopago")) return;
 
         String agente = ctx.header("X-Agent-Token");
         if (agente != null) {
@@ -238,33 +277,22 @@ public final class App {
         return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
 
-    private void soloDemo() {
+    void soloDemo() {
         if (!demoAbierto) throw new Falla(403, "El modo demostración está desactivado");
     }
 
     private void sesionDemo(Context ctx) {
         soloDemo();
         String id = texto(cuerpo(ctx), "usuarioId", true);
-        Map<String, Object> u = db.uno("select id, nombre, email, rol, empresa_id, vivienda_id from usuarios where id = ?", id);
-        if (u == null) throw new Falla(404, "Usuario de demostración no encontrado");
-        String token = JWT.create()
-                .withIssuer("garantia-viva")
-                .withSubject(id)
-                .withClaim("nombre", (String) u.get("nombre"))
-                .withClaim("email", (String) u.get("email"))
-                .withClaim("rol", (String) u.get("rol"))
-                .withClaim("empresaId", (String) u.get("empresaId"))
-                .withClaim("viviendaId", (String) u.get("viviendaId"))
-                .withExpiresAt(Date.from(Instant.now().plus(8, ChronoUnit.HOURS)))
-                .sign(firma);
-        ctx.json(Map.of("token", token, "usuario", u));
+        if (!id.startsWith("u-")) throw new Falla(404, "Usuario de demostración no encontrado");
+        ctx.json(cuentas.sesion(id));
     }
 
-    private static Usuario usuario(Context ctx) {
+    static Usuario usuario(Context ctx) {
         return ctx.attribute("u");
     }
 
-    private static Usuario rol(Context ctx, String... roles) {
+    static Usuario rol(Context ctx, String... roles) {
         Usuario u = usuario(ctx);
         if (!u.es(roles)) throw new Falla(403, "Tu rol no tiene acceso a esta acción");
         return u;
@@ -273,13 +301,13 @@ public final class App {
     // ------------------------------------------------------------- viviendas
 
     private static final String SQL_VIVIENDA = "select id, proyecto_id, proyecto_nombre, codigo, direccion, fecha_recepcion,"
-            + " propietario, arrendatario, equipos from viviendas";
+            + " propietario, arrendatario, equipos, propietario_id, comuna, region, rol_sii, m2, fuente from viviendas";
 
     private void viviendas(Context ctx) {
         Usuario u = usuario(ctx);
         String proyecto = ctx.queryParam("proyectoId");
-        if (u.es("propietario")) {
-            ctx.json(db.lista(SQL_VIVIENDA + " where id = ?", u.viviendaId()));
+        if (Acceso.restringido(u)) {
+            ctx.json(db.lista(SQL_VIVIENDA + " where id = any(?::text[]) order by codigo", Acceso.arreglo(Acceso.viviendas(db, u))));
         } else {
             ctx.json(db.lista(SQL_VIVIENDA + " where (?::text is null or proyecto_id = ?) order by proyecto_nombre, codigo", proyecto, proyecto));
         }
@@ -287,7 +315,7 @@ public final class App {
 
     private Map<String, Object> vivienda(Context ctx, String id) {
         Usuario u = usuario(ctx);
-        if (u.es("propietario") && !id.equals(u.viviendaId())) throw new Falla(404, "Vivienda no encontrada");
+        if (Acceso.restringido(u) && !Acceso.viviendas(db, u).contains(id)) throw new Falla(404, "Vivienda no encontrada");
         Map<String, Object> v = db.uno(SQL_VIVIENDA + " where id = ?", id);
         if (v == null) throw new Falla(404, "Vivienda no encontrada");
         return v;
@@ -315,7 +343,7 @@ public final class App {
     // ----------------------------------------------------------- solicitudes
 
     private static final String SQL_SOLICITUD = "select s.id, s.vivienda_id, v.codigo as vivienda_codigo, s.descripcion, s.foto_key,"
-            + " s.disponibilidad, s.estado, s.creada_en, s.decision_id, s.orden_id, v.proyecto_nombre,"
+            + " s.disponibilidad, s.estado, s.creada_en, s.decision_id, s.orden_id, v.proyecto_nombre, s.urgente, s.motivo_urgencia,"
             + " d.responsable, d.categoria, d.estado as estado_decision,"
             + " case when d.estado in ('automatica','aprobada','corregida') then jsonb_build_object("
             + "   'categoria', d.categoria, 'cubierta', d.cubierta, 'venceGarantia', d.vence_garantia,"
@@ -325,15 +353,17 @@ public final class App {
     private void solicitudes(Context ctx) {
         Usuario u = usuario(ctx);
         String estado = ctx.queryParam("estado");
-        String vivienda = u.es("propietario") ? u.viviendaId() : ctx.queryParam("viviendaId");
+        String vivienda = ctx.queryParam("viviendaId");
+        String mias = Acceso.restringido(u) ? Acceso.arreglo(Acceso.viviendas(db, u)) : null;
         ctx.json(db.lista(SQL_SOLICITUD + " where (?::text is null or s.estado = ?) and (?::text is null or s.vivienda_id = ?)"
-                + " order by s.creada_en desc", estado, estado, vivienda, vivienda));
+                + " and (?::text[] is null or s.vivienda_id = any(?::text[]))"
+                + " order by s.urgente desc, s.creada_en desc", estado, estado, vivienda, vivienda, mias, mias));
     }
 
     private Map<String, Object> solicitud(Context ctx, String id) {
         Usuario u = usuario(ctx);
         Map<String, Object> s = db.uno(SQL_SOLICITUD + " where s.id = ?", id);
-        if (s == null || (u.es("propietario") && !s.get("viviendaId").equals(u.viviendaId()))) {
+        if (s == null || (Acceso.restringido(u) && !Acceso.viviendas(db, u).contains(s.get("viviendaId")))) {
             throw new Falla(404, "Solicitud no encontrada");
         }
         return s;
@@ -357,9 +387,17 @@ public final class App {
     }
 
     private void crearSolicitud(Context ctx) {
-        Usuario u = rol(ctx, "propietario", "inmobiliaria");
+        Usuario u = rol(ctx, "propietario", "inmobiliaria", "arrendatario");
         Map<String, Object> b = cuerpo(ctx);
-        String vivienda = u.es("propietario") ? u.viviendaId() : texto(b, "viviendaId", true);
+        String vivienda = texto(b, "viviendaId", false);
+        if (Acceso.restringido(u)) {
+            List<String> mias = Acceso.viviendas(db, u);
+            if (mias.isEmpty()) throw new Falla(400, "No tienes viviendas registradas");
+            if (vivienda == null) vivienda = mias.get(0);
+            if (!mias.contains(vivienda)) throw new Falla(403, "Esa vivienda no es tuya");
+        } else if (vivienda == null) {
+            throw new Falla(400, "Falta viviendaId");
+        }
         String descripcion = texto(b, "descripcion", true);
         if (descripcion.length() < 10) throw new Falla(400, "Describe la falla con al menos 10 caracteres");
         if (descripcion.length() > 4000) throw new Falla(400, "La descripción es demasiado larga");
@@ -368,12 +406,25 @@ public final class App {
         if (fotoKey != null && !fotoKey.startsWith("solicitudes/")) throw new Falla(400, "fotoKey inválida");
         Map<String, Object> s = db.uno("insert into solicitudes (vivienda_id, descripcion, foto_key, disponibilidad) values (?, ?, ?, ?)"
                 + " returning id", vivienda, descripcion, fotoKey, texto(b, "disponibilidad", false));
-        ctx.status(201).json(solicitud(ctx, (String) s.get("id")));
+        String id = (String) s.get("id");
+        // Regla en código: palabras de urgencia ("se rompió", "fuga", "sin agua"...). El agente también puede marcarla.
+        String motivo = Urgencia.motivo(descripcion);
+        Map<String, Object> urgencia = null;
+        if (motivo != null) {
+            try {
+                urgencia = agenda.proponerUrgente(id, motivo);
+            } catch (RuntimeException e) {
+                System.err.println("No se pudo proponer la visita urgente: " + e.getMessage());
+            }
+        }
+        Map<String, Object> r = new LinkedHashMap<>(solicitud(ctx, id));
+        if (urgencia != null) r.put("urgencia", urgencia);
+        ctx.status(201).json(r);
     }
 
     /** Pide la decisión al agente y espera. El frontend lo llama tras crear la solicitud. */
     private void analizar(Context ctx) {
-        Usuario u = rol(ctx, "propietario", "inmobiliaria");
+        Usuario u = rol(ctx, "propietario", "inmobiliaria", "arrendatario");
         Map<String, Object> s = solicitud(ctx, ctx.pathParam("id"));
         if (s.get("decisionId") != null) {
             ctx.json(Map.of("estado", s.get("estado"), "mensaje", "La solicitud ya tiene decisión"));
@@ -690,7 +741,7 @@ public final class App {
         ctx.json(config());
     }
 
-    private static final Set<String> ROLES_NEGOCIO = Set.of("superadmin", "admin", "trabajador", "cliente");
+    private static final Set<String> ROLES_NEGOCIO = Set.of("superadmin", "admin", "trabajador", "cliente", "maestro", "arrendatario");
 
     /** El superadmin escribe el prompt con el que el agente se comporta. */
     private void guardarInstrucciones(Context ctx) {
@@ -798,7 +849,7 @@ public final class App {
     // ------------------------------------------------------------- utilidades
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> cuerpo(Context ctx) {
+    static Map<String, Object> cuerpo(Context ctx) {
         try {
             Map<String, Object> b = ctx.body().isBlank() ? Map.of() : ctx.bodyAsClass(Map.class);
             return b == null ? Map.of() : b;
@@ -807,7 +858,7 @@ public final class App {
         }
     }
 
-    private static String texto(Map<String, Object> b, String campo, boolean requerido) {
+    static String texto(Map<String, Object> b, String campo, boolean requerido) {
         Object v = b.get(campo);
         if (v == null || (v instanceof String s && s.isBlank())) {
             if (requerido) throw new Falla(400, "Falta " + campo);
@@ -816,7 +867,7 @@ public final class App {
         return v.toString().trim();
     }
 
-    private static double numero(Map<String, Object> b, String campo) {
+    static double numero(Map<String, Object> b, String campo) {
         if (b.get(campo) instanceof Number n) return n.doubleValue();
         throw new Falla(400, "Falta " + campo);
     }

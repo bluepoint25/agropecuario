@@ -31,11 +31,22 @@ import Desempeno from './pages/constructora/Desempeno.jsx';
 
 import Usuarios from './pages/admin/Usuarios.jsx';
 import Instrucciones from './pages/superadmin/Instrucciones.jsx';
+import DatosPublicos from './pages/superadmin/DatosPublicos.jsx';
+
+import AgendarVisita from './pages/agenda/AgendarVisita.jsx';
+import AgendaMaestros from './pages/agenda/AgendaMaestros.jsx';
+import Notificaciones from './pages/agenda/Notificaciones.jsx';
+import MisPropiedades from './pages/arriendos/MisPropiedades.jsx';
+import MisPagos, { PagoPrueba, ResultadoPago } from './pages/arriendos/MisPagos.jsx';
+import Cobranza from './pages/arriendos/Cobranza.jsx';
+import MiAgenda from './pages/maestro/MiAgenda.jsx';
+import Metricas from './pages/Metricas.jsx';
 
 // Menú por rol: secciones, cada ítem es [ruta, texto, componente]
 const TRABAJADOR = [
   ['Principal', [
     ['/panel', 'Inicio', Panel],
+    ['/metricas', 'Métricas', Metricas],
     ['/solicitudes', 'Reclamos', Solicitudes],
     ['/mapa', 'Mapa de incidencias', MapaIncidencias],
   ]],
@@ -46,13 +57,16 @@ const TRABAJADOR = [
     ['/mantenimiento', 'Mantenimiento predictivo', Mantenimiento],
   ]],
   ['Operación', [
+    ['/agenda', 'Agenda de maestros', AgendaMaestros],
+    ['/avisos', 'Avisos enviados', Notificaciones],
     ['/ordenes', 'Órdenes', Ordenes],
-    ['/agenda', 'Agenda', Agenda],
+    ['/ordenes-agendadas', 'Órdenes agendadas', Agenda],
     ['/cierre', 'Cierre con evidencia', Cierre],
     ['/desempeno', 'Desempeño', Desempeno],
     ['/proveedores', 'Constructora y proveedores', Proveedores],
   ]],
   ['Finanzas', [
+    ['/cobranza', 'Cobranza de arriendos', Cobranza],
     ['/quien-paga', 'Quién paga', QuienPaga],
     ['/gasto', 'Gasto de la inmobiliaria', Gasto],
     ['/expediente', 'Expediente de pago', Expediente],
@@ -64,7 +78,12 @@ const CLIENTE = [
   ['Principal', [
     ['/inicio', 'Inicio', MisSolicitudes],
     ['/reportar', 'Reportar problema', Reportar],
+    ['/agendar', 'Agendar visita', AgendarVisita],
     ['/mis-solicitudes', 'Mis solicitudes', MisSolicitudes],
+  ]],
+  ['Mis propiedades', [
+    ['/propiedades', 'Arriendos y cuentas', MisPropiedades],
+    ['/metricas', 'Métricas', Metricas],
   ]],
   ['Mi casa', [
     ['/mi-vivienda', 'Mi vivienda', MiVivienda],
@@ -73,9 +92,30 @@ const CLIENTE = [
   ]],
 ];
 
+const ARRENDATARIO = [
+  ['Principal', [
+    ['/mis-pagos', 'Mis pagos', MisPagos],
+    ['/reportar', 'Reportar problema', Reportar],
+    ['/agendar', 'Agendar visita', AgendarVisita],
+    ['/mis-solicitudes', 'Mis solicitudes', MisSolicitudes],
+  ]],
+  ['Mi casa', [
+    ['/manual', 'Manual', Manual],
+  ]],
+];
+
+const MAESTRO = [
+  ['Principal', [
+    ['/mi-agenda', 'Mi agenda', MiAgenda],
+  ]],
+];
+
 const ADMIN = [
   ['Administración', [
     ['/usuarios', 'Usuarios y roles', Usuarios],
+    ['/metricas', 'Métricas', Metricas],
+    ['/cobranza', 'Cobranza de arriendos', Cobranza],
+    ['/datos-publicos', 'Datos públicos', DatosPublicos],
   ]],
 ];
 
@@ -83,6 +123,7 @@ const SUPERADMIN = [
   ...TRABAJADOR,
   ['Administración', [
     ['/usuarios', 'Usuarios y roles', Usuarios],
+    ['/datos-publicos', 'Datos públicos', DatosPublicos],
     ['/instrucciones', 'Instrucciones del agente', Instrucciones],
     ['/config-agente', 'Configuración del agente', ConfigAgente],
   ]],
@@ -96,10 +137,15 @@ const ICONOS = {
   '/proveedores': 'teams', '/quien-paga': 'user', '/gasto': 'credit-card', '/expediente': 'file',
   '/resumen-costos': 'chart', '/usuarios': 'user-multi', '/instrucciones': 'speech', '/config-agente': 'gear',
   '/reportar': 'image', '/mis-solicitudes': 'list', '/mi-vivienda': 'home', '/calendario': 'calendar',
-  '/manual': 'documentation',
+  '/manual': 'documentation', '/metricas': 'chart', '/avisos': 'device-mobile', '/ordenes-agendadas': 'clipboard',
+  '/cobranza': 'credit-card', '/agendar': 'time', '/propiedades': 'office-branch', '/mis-pagos': 'credit-card',
+  '/mi-agenda': 'wrench', '/datos-publicos': 'leaf',
 };
 
-const SECCIONES = { superadmin: SUPERADMIN, admin: ADMIN, trabajador: TRABAJADOR, cliente: CLIENTE };
+const SECCIONES = { superadmin: SUPERADMIN, admin: ADMIN, trabajador: TRABAJADOR, cliente: CLIENTE, arrendatario: ARRENDATARIO, maestro: MAESTRO };
+
+// Rutas fuera del menú (vuelta de la pasarela de pago)
+const EXTRA = [['/pago-prueba/:id', PagoPrueba], ['/pagos/resultado', ResultadoPago]];
 
 export default function App() {
   const { usuario, cargando, salir, modo } = useAuth();
@@ -118,7 +164,8 @@ export default function App() {
 
   const rol = ROLES[usuario.rol] || ROLES.cliente;
   const secciones = SECCIONES[usuario.rol] || CLIENTE;
-  const rutas = secciones.flatMap(([, items]) => items);
+  // Una ruta puede aparecer en dos secciones (superadmin): se registra una vez
+  const rutas = secciones.flatMap(([, items]) => items).filter(([r], i, a) => a.findIndex(([x]) => x === r) === i);
   const texto = filtro.trim().toLowerCase();
 
   return (
@@ -174,6 +221,7 @@ export default function App() {
           {rutas.map(([ruta, , Componente]) => (
             <Route key={ruta} path={ruta} element={<Componente />} />
           ))}
+          {EXTRA.map(([ruta, Componente]) => <Route key={ruta} path={ruta} element={<Componente />} />)}
           <Route path="*" element={<Navigate to={rutas[0][0]} replace />} />
         </Routes>
       </main>
