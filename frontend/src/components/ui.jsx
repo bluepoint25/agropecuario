@@ -79,4 +79,47 @@ export function Responsable({ valor }) {
   return valor.charAt(0).toUpperCase() + valor.slice(1);
 }
 
+
+export const ETIQUETA_CRITICIDAD = { urgente: 'Urgente', moderada: 'Moderada', leve: 'Leve' };
+export const ETIQUETA_PRIORIDAD = { alta: 'Alta', media: 'Media', baja: 'Baja' };
+export const ORDEN_CRITICIDAD = { urgente: 0, moderada: 1, leve: 2 };
+export const ORDEN_PRIORIDAD = { alta: 0, media: 1, baja: 2 };
+
+export function Criticidad({ valor }) {
+  if (!valor) return <span className="sutil">—</span>;
+  return (
+    <span className={`criticidad crit-${valor}`}>
+      <span className="criticidad-dot" aria-hidden="true" />
+      {ETIQUETA_CRITICIDAD[valor] || valor}
+    </span>
+  );
+}
+
+export function Prioridad({ valor }) {
+  if (!valor) return <span className="sutil">—</span>;
+  return <span className={`prioridad prio-${valor}`}>{ETIQUETA_PRIORIDAD[valor] || valor}</span>;
+}
+
+export function GuiaManual({ guia, criticidad = 'moderada', titulo = 'Acciones seguras mientras llega el técnico' }) {
+  if (!guia) return null;
+  const clase = criticidad || (guia.requiereEmergencia ? 'urgente' : 'moderada');
+  return (
+    <div className={`guia-manual ${clase}`}>
+      <div className="guia-manual-cabecera">
+        <strong>{titulo}</strong>
+        {guia.requiereEmergencia && <span className="insignia mal">Emergencia</span>}
+        {!guia.requiereEmergencia && guia.puedeResolverSolo && <span className="insignia ok">Resoluble por ti</span>}
+      </div>
+      <p>{guia.resumen}</p>
+      {guia.pasos?.length > 0 && (
+        <ol>{guia.pasos.map((paso, i) => <li key={i}>{paso}</li>)}</ol>
+      )}
+      {guia.advertenciaSeguridad && <p className="guia-advertencia">Precaución: {guia.advertenciaSeguridad}</p>}
+      {guia.requiereEmergencia && (
+        <p className="guia-emergencia">Si el riesgo persiste, evacua y llama a Bomberos (132), SAMU (131) o conserjería de inmediato.</p>
+      )}
+    </div>
+  );
+}
+
 export { fechaCorta };

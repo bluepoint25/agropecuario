@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../../api/client.js';
 import { useCarga } from '../../lib/useCarga.js';
 import { ETIQUETA_CATEGORIA } from '../../lib/garantia.js';
-import { Categoria, Confianza, Estado, Insignia, Pagina, Responsable, fechaCorta } from '../../components/ui.jsx';
+import {
+  Categoria, Confianza, Criticidad, ETIQUETA_CRITICIDAD, ETIQUETA_PRIORIDAD,
+  Estado, GuiaManual, Insignia, ORDEN_CRITICIDAD, ORDEN_PRIORIDAD, Pagina,
+  Prioridad, Responsable, fechaCorta,
+} from '../../components/ui.jsx';
 
 const FILTROS = [
   ['pendiente', 'Pendientes'],
@@ -12,21 +16,46 @@ const FILTROS = [
 
 export default function Bandeja() {
   const [filtro, setFiltro] = useState('pendiente');
-  const { datos, error, cargando, recargar } = useCarga(() => api.decisiones({ estado: filtro }), [filtro], 4000);
+  const [criticidad, setCriticidad] = useState('');
+  const [prioridad, setPrioridad] = useState('');
+  const { datos, error, cargando, recargar } = useCarga(
+    () => api.decisiones({ estado: filtro, criticidad, prioridad }),
+    [filtro, criticidad, prioridad],
+    4000,
+  );
+
+  const ordenadas = useMemo(() => [...(datos || [])].sort((a, b) => (
+    (ORDEN_CRITICIDAD[a.criticidad] ?? 3) - (ORDEN_CRITICIDAD[b.criticidad] ?? 3)
+    || (ORDEN_PRIORIDAD[a.prioridad] ?? 3) - (ORDEN_PRIORIDAD[b.prioridad] ?? 3)
+  )), [datos]);
 
   return (
     <Pagina
       titulo="Bandeja del agente"
-      subtitulo="Cada decisión trae su motivo, la cita del manual y por qué necesita (o no) una persona."
+      subtitulo="Cada decisión trae criticidad, prioridad, motivo, cita del manual y la guía enviada al cliente."
       acciones={FILTROS.map(([v, t]) => (
         <button key={t} className={`boton ${filtro === v ? '' : 'secundario'}`} onClick={() => setFiltro(v)}>
           {t}
         </button>
       ))}
     >
-      <Estado cargando={cargando} error={error} vacio={datos?.length === 0 && 'No hay decisiones en esta vista.'}>
+      <div className="filtros">
+        <select value={criticidad} onChange={(e) => setCriticidad(e.target.value)} aria-label="Filtrar por criticidad">
+          <option value="">Todas las criticidades</option>
+          {Object.entries(ETIQUETA_CRITICIDAD).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+        <select value={prioridad} onChange={(e) => setPrioridad(e.target.value)} aria-label="Filtrar por prioridad">
+          <option value="">Todas las prioridades</option>
+          {Object.entries(ETIQUETA_PRIORIDAD).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+        {(criticidad || prioridad) && (
+          <button className="boton secundario" onClick={() => { setCriticidad(''); setPrioridad(''); }}>Limpiar</button>
+        )}
+      </div>
+
+      <Estado cargando={cargando} error={error} vacio={ordenadas.length === 0 && 'No hay decisiones en esta vista.'}>
         <div className="pila">
-          {datos?.map((d) => <TarjetaDecision key={d.id} d={d} alCambiar={recargar} />)}
+          {ordenadas.map((d) => <TarjetaDecision key={d.id} d={d} alCambiar={recargar} />)}
         </div>
       </Estado>
     </Pagina>
@@ -49,10 +78,11 @@ function TarjetaDecision({ d, alCambiar }) {
   };
 
   return (
-    <article className="tarjeta decision">
+    <article className={`tarjeta decision ${d.criticidad ? `fila-${d.criticidad}` : ''}`}>
       <header>
         <div>
           <strong>{d.viviendaCodigo}</strong> <Insignia valor={d.estado} />
+          <Criticidad valor={d.criticidad} /> <Prioridad valor={d.prioridad} />
           <p>{d.descripcionSolicitud}</p>
         </div>
         <Confianza valor={d.confianza} />
@@ -67,6 +97,7 @@ function TarjetaDecision({ d, alCambiar }) {
       </dl>
 
       <p className="motivo">{d.motivo}</p>
+      <GuiaManual guia={d.guiaManual} criticidad={d.criticidad} titulo="Guía manual entregada al cliente" />
       {d.cita && (
         <blockquote>
           “{d.cita.texto}” <span className="sutil">— {d.cita.documento}, pág. {d.cita.pagina}</span>

@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
-import { Categoria, Insignia, Responsable, fechaCorta } from './ui.jsx';
+import {
+  Categoria, Criticidad, GuiaManual, Insignia, Prioridad, Responsable, fechaCorta,
+} from './ui.jsx';
 
 // Hoja lateral con la evidencia de un reclamo: foto del reporte, decisión del
-// agente con su cita, y la orden con su cierre.
+// agente con su cita, guía manual y la orden con su cierre.
 export default function DetalleReclamo({ id, onCerrar }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     setS(null);
+    setError('');
     api.solicitud(id).then(setS).catch((e) => setError(e.message));
   }, [id]);
 
@@ -21,6 +24,9 @@ export default function DetalleReclamo({ id, onCerrar }) {
 
   const r = s?.resumen;
   const o = s?.orden;
+  const criticidad = s?.criticidad || r?.criticidad;
+  const prioridad = s?.prioridad || r?.prioridad;
+  const guiaManual = s?.guiaManual || r?.guiaManual;
 
   return (
     <div className="hoja-fondo" onClick={onCerrar}>
@@ -39,6 +45,8 @@ export default function DetalleReclamo({ id, onCerrar }) {
             <section>
               <div className="fila-meta">
                 <Insignia valor={s.estado} />
+                {criticidad && <Criticidad valor={criticidad} />}
+                {prioridad && <Prioridad valor={prioridad} />}
                 <span className="sutil">Reportado el {fechaCorta(s.creadaEn)}{s.proyectoNombre ? ` · ${s.proyectoNombre}` : ''}</span>
               </div>
               <p>{s.descripcion}</p>
@@ -64,6 +72,8 @@ export default function DetalleReclamo({ id, onCerrar }) {
               {r && (
                 <dl className="datos">
                   <dt>Categoría</dt><dd><Categoria valor={r.categoria} /></dd>
+                  {criticidad && <><dt>Criticidad</dt><dd><Criticidad valor={criticidad} /></dd></>}
+                  {prioridad && <><dt>Prioridad</dt><dd><Prioridad valor={prioridad} /></dd></>}
                   <dt>Garantía</dt><dd>{r.cubierta ? `Cubierta hasta el ${fechaCorta(r.venceGarantia)}` : 'No cubierta'}</dd>
                   <dt>Responsable</dt><dd><Responsable valor={s.responsable} /></dd>
                   {r.fechaPropuesta && <><dt>Visita propuesta</dt><dd>{fechaCorta(r.fechaPropuesta)}</dd></>}
@@ -71,6 +81,7 @@ export default function DetalleReclamo({ id, onCerrar }) {
                   {r.cita && <><dt>Cita</dt><dd className="cita">Manual del propietario, pág. {r.cita.pagina}: «{r.cita.texto}»</dd></>}
                 </dl>
               )}
+              <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Guía manual entregada al cliente" />
             </section>
 
             {o && (

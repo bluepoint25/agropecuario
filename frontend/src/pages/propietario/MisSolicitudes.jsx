@@ -1,6 +1,8 @@
 import { api } from '../../api/client.js';
 import { useCarga } from '../../lib/useCarga.js';
-import { Categoria, Estado, Insignia, Pagina, Tarjeta, fechaCorta } from '../../components/ui.jsx';
+import {
+  Categoria, Criticidad, Estado, GuiaManual, Insignia, Pagina, Prioridad, fechaCorta,
+} from '../../components/ui.jsx';
 
 // Texto para el propietario según el estado de su solicitud
 const EXPLICACION = {
@@ -42,17 +44,27 @@ export default function MisSolicitudes() {
     <Pagina titulo="Mis solicitudes">
       <Estado cargando={cargando} error={error} vacio={datos?.length === 0 && 'Aún no has reportado problemas.'}>
         <div className="pila">
-          {datos?.map((s) => (
-            <Tarjeta key={s.id}>
-              <div className="fila-espaciada">
-                <span className="sutil">{fechaCorta(s.creadaEn)}</span>
-                <Insignia valor={s.estado} />
-              </div>
-              <p>{s.descripcion}</p>
-              <p className="sutil">{EXPLICACION[s.estado]}</p>
-              {s.resumen && <Resumen r={s.resumen} />}
-            </Tarjeta>
-          ))}
+          {datos?.map((s) => {
+            const criticidad = s.criticidad || s.resumen?.criticidad;
+            const prioridad = s.prioridad || s.resumen?.prioridad;
+            const guiaManual = s.guiaManual || s.resumen?.guiaManual;
+            return (
+              <article key={s.id} className={`tarjeta ${criticidad ? `fila-${criticidad}` : ''}`}>
+                <div className="fila-espaciada">
+                  <span className="sutil">{fechaCorta(s.creadaEn)}</span>
+                  <div className="acciones">
+                    {criticidad && <Criticidad valor={criticidad} />}
+                    {prioridad && <Prioridad valor={prioridad} />}
+                    <Insignia valor={s.estado} />
+                  </div>
+                </div>
+                <p>{s.descripcion}</p>
+                <p className="sutil">{EXPLICACION[s.estado]}</p>
+                {s.resumen && <Resumen r={s.resumen} />}
+                <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Guía del manual para tu vivienda" />
+              </article>
+            );
+          })}
         </div>
       </Estado>
     </Pagina>

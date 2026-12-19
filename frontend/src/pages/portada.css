@@ -1,10 +1,10 @@
-/* Portada: plana, sin recuadros, separada por líneas finas. Paleta de cinco tonos */
+/* Portada: plana, sin recuadros, separada por líneas finas. Paleta gris fría + torre celeste cristal */
 .portada {
-  --p-carbon: #4A464D;
-  --p-piedra: #808180;
-  --p-lavanda: #D0D1DB;
-  --p-rubor: #F8F2F0;
-  --p-humo: #F0F0F0;
+  --p-carbon: #3A3F47;
+  --p-piedra: #68707C;
+  --p-lavanda: #CFD6DF;
+  --p-rubor: #EEF1F4;
+  --p-humo: #E5E9EF;
   background: var(--p-rubor); color: var(--p-carbon);
 }
 .portada h1, .portada h2 { font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin: 0; color: var(--p-carbon); }
@@ -35,17 +35,49 @@
 .heroe-texto { position: relative; z-index: 1; max-width: 600px; }
 .heroe h1 { font-size: clamp(40px, 5.4vw, 64px); margin-bottom: 20px; }
 .heroe p { font-size: 18px; line-height: 1.55; max-width: 50ch; margin-bottom: 32px; }
-.edificio { position: absolute; right: 0; bottom: 0; height: 100%; width: min(58vw, 780px); }
-.edificio line { stroke: var(--p-lavanda); stroke-width: 1; }
-.edificio .cara-izq { fill: var(--p-humo); }
-.edificio .cara-der { fill: var(--p-lavanda); opacity: 0.55; }
-.edificio .ventana-alerta { fill: var(--p-carbon); }
-.edificio .pulso { fill: none; stroke: var(--p-carbon); stroke-width: 1.5; transform-origin: 409px 448px; animation: pulso 2.4s var(--ease-out) infinite; }
-.edificio .globo rect { fill: white; stroke: var(--p-lavanda); }
-.edificio .globo text { fill: var(--p-carbon); font-size: 12px; font-family: inherit; }
-.edificio .globo .dato { fill: var(--p-piedra); font-weight: 600; }
-@keyframes pulso { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
 
+/* Torre celeste cristal con alertas por criticidad */
+.edificio { position: absolute; right: 0; bottom: 0; height: 100%; width: min(58vw, 780px); }
+.edificio .cara-izq { fill: url(#vidrioIzq); }
+.edificio .cara-der { fill: url(#vidrioDer); }
+.edificio .lineas-izq line { stroke: rgba(255, 255, 255, 0.56); stroke-width: 0.9; }
+.edificio .lineas-der line { stroke: rgba(224, 242, 254, 0.36); stroke-width: 0.9; }
+.edificio .arista-central { stroke: rgba(255, 255, 255, 0.8); stroke-width: 1.5; }
+.edificio .borde-torre { fill: none; stroke: rgba(52, 108, 148, 0.35); stroke-width: 1; }
+.edificio .reflejo-banda { fill: url(#reflejoVidrio); pointer-events: none; }
+
+.edificio .ventana-alerta {
+  fill: #C83232; stroke: rgba(255, 255, 255, 0.95); stroke-width: 1.4;
+  animation: semaforo-ventana 9s ease-in-out infinite;
+}
+.edificio .pulso {
+  fill: none; stroke: #C83232; stroke-width: 1.6; transform-box: fill-box; transform-origin: center;
+  animation: pulso 3s var(--ease-out) infinite, semaforo-pulso 9s ease-in-out infinite;
+}
+.edificio .globo-linea { stroke-width: 1.3; stroke-dasharray: 2.5 2.5; fill: none; opacity: 0.9; }
+.edificio .globo rect.tarjeta-globo {
+  fill: rgba(255, 255, 255, 0.96); stroke: #CBD5E1; stroke-width: 1;
+  filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.1));
+}
+.edificio .globo text { font-family: inherit; }
+.edificio .globo .globo-unidad { fill: var(--p-carbon); font-size: 11.5px; font-weight: 600; }
+.edificio .globo .globo-etiqueta { font-size: 9.5px; font-weight: 600; letter-spacing: 0.02em; }
+.edificio .globo .globo-detalle { fill: var(--p-piedra); font-size: 10.5px; font-weight: 500; }
+
+@keyframes pulso { from { transform: scale(0.6); opacity: 0.95; } to { transform: scale(2.25); opacity: 0; } }
+
+@keyframes semaforo-ventana {
+  0%, 16% { fill: #C83232; }
+  33%, 49% { fill: #D4820A; }
+  66%, 82% { fill: #21854D; }
+  100% { fill: #C83232; }
+}
+@keyframes semaforo-pulso {
+  0%, 16% { stroke: #C83232; }
+  33%, 49% { stroke: #D4820A; }
+  66%, 82% { stroke: #21854D; }
+  100% { stroke: #C83232; }
+}
 .heroe-texto > * { animation: subir 480ms var(--ease-out) both; }
 .heroe-texto > :nth-child(2) { animation-delay: 60ms; }
 .heroe-texto > :nth-child(3) { animation-delay: 120ms; }
@@ -54,7 +86,7 @@
 @keyframes subir { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) {
   .heroe-texto > *, .edificio { animation: aparecer 200ms ease both; }
-  .edificio .pulso { animation: none; }
+  .edificio .ventana-alerta, .edificio .pulso { animation: none; }
 }
 html:has(.portada) { scroll-behavior: smooth; scroll-padding-top: 60px; }
 
@@ -64,7 +96,7 @@ html:has(.portada) { scroll-behavior: smooth; scroll-padding-top: 60px; }
 .portada .boton.fantasma { background: transparent; color: var(--p-carbon); box-shadow: inset 0 0 0 1px var(--p-lavanda); }
 .portada .boton.claro { background: var(--p-rubor); color: var(--p-carbon); box-shadow: none; }
 @media (hover: hover) and (pointer: fine) {
-  .portada .boton.oscuro:hover { background: #3a373c; }
+  .portada .boton.oscuro:hover { background: #2c3138; }
   .portada .boton.fantasma:hover { background: var(--p-humo); }
   .portada .boton.claro:hover { background: white; }
 }

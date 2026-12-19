@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import Icono from '../components/Icono.jsx';
 import './portada.css';
 
-// Portada pública: qué es Garantía Viva y acceso a la demo
+// Portada pública: qué es Garantía Viva y acceso a la demo (sin datos reales de incidencias)
 export default function Portada() {
   const { modo, entrar } = useAuth();
   const Cta = ({ className = 'boton', children = 'Ver la demo' }) =>
@@ -151,31 +151,92 @@ function Rol({ icono, titulo, texto }) {
   );
 }
 
-// Torre en perspectiva dibujada con líneas; una ventana marca una alerta de sensor
+// Torre celeste cristal puramente decorativa: una sola ventana transiciona entre rojo, ámbar y verde
+const VENTANA_DECORATIVA = { lado: 'der', col: 2, fila: 10 };
+
 function Edificio() {
   const pisos = Array.from({ length: 22 }, (_, i) => 40 + i * 30);
+  const anchoDer = 190 / 6;
   const colIzq = Array.from({ length: 6 }, (_, i) => 120 + (i + 1) * 30);
-  const colDer = Array.from({ length: 5 }, (_, i) => 330 + (i + 1) * 31.6);
+  const colDer = Array.from({ length: 5 }, (_, i) => 330 + (i + 1) * anchoDer);
   const yIzq = (x) => 120 - ((x - 120) * 60) / 210;
   const yDer = (x) => 60 + ((x - 330) * 80) / 190;
+
+  const celda = ({ lado, col, fila }) => {
+    const k0 = 40 + fila * 30;
+    const k1 = k0 + 30;
+    if (lado === 'izq') {
+      const x0 = 120 + col * 30;
+      const x1 = x0 + 30;
+      return {
+        points: `${x0},${yIzq(x0) + k0} ${x1},${yIzq(x1) + k0} ${x1},${yIzq(x1) + k1} ${x0},${yIzq(x0) + k1}`,
+        cx: (x0 + x1) / 2,
+        cy: (yIzq(x0) + yIzq(x1)) / 2 + k0 + 15,
+      };
+    }
+    const x0 = 330 + col * anchoDer;
+    const x1 = x0 + anchoDer;
+    return {
+      points: `${x0},${yDer(x0) + k0} ${x1},${yDer(x1) + k0} ${x1},${yDer(x1) + k1} ${x0},${yDer(x0) + k1}`,
+      cx: (x0 + x1) / 2,
+      cy: (yDer(x0) + yDer(x1)) / 2 + k0 + 15,
+    };
+  };
+
+  const ventana = celda(VENTANA_DECORATIVA);
+
   return (
     <svg className="edificio" viewBox="0 0 600 760" aria-hidden="true" preserveAspectRatio="xMaxYMax slice">
+      <defs>
+        <linearGradient id="vidrioIzq" x1="0" y1="0" x2="0.8" y2="1">
+          <stop offset="0%" stopColor="#DCEFF9" />
+          <stop offset="52%" stopColor="#A6D4EB" />
+          <stop offset="100%" stopColor="#77B4D6" />
+        </linearGradient>
+        <linearGradient id="vidrioDer" x1="0" y1="0" x2="0.2" y2="1">
+          <stop offset="0%" stopColor="#89C0DE" />
+          <stop offset="55%" stopColor="#5895BC" />
+          <stop offset="100%" stopColor="#3B769E" />
+        </linearGradient>
+        <linearGradient id="reflejoVidrio" x1="0" y1="0" x2="1" y2="0.6">
+          <stop offset="0%" stopColor="white" stopOpacity="0.38" />
+          <stop offset="100%" stopColor="white" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id="clipIzq">
+          <polygon points="120,760 120,120 330,60 330,760" />
+        </clipPath>
+        <clipPath id="clipDer">
+          <polygon points="330,60 520,140 520,760 330,760" />
+        </clipPath>
+      </defs>
+
       <polygon points="120,760 120,120 330,60 330,760" className="cara-izq" />
       <polygon points="330,60 520,140 520,760 330,760" className="cara-der" />
-      {pisos.map((k) => (
-        <g key={k}>
-          <line x1="120" y1={120 + k} x2="330" y2={60 + k} />
-          <line x1="330" y1={60 + k} x2="520" y2={140 + k} />
-        </g>
-      ))}
-      {colIzq.map((x) => <line key={x} x1={x} y1={yIzq(x)} x2={x} y2="760" />)}
-      {colDer.map((x) => <line key={x} x1={x} y1={yDer(x)} x2={x} y2="760" />)}
-      <polygon points="393.2,426.6 424.8,439.9 424.8,469.9 393.2,456.6" className="ventana-alerta" />
-      <circle cx="409" cy="448" r="18" className="pulso" />
-      <g className="globo" transform="translate(440 384)">
-        <rect width="150" height="46" rx="3" />
-        <text x="12" y="19">Torre A · 302</text>
-        <text x="12" y="36" className="dato">Humedad 84% · alerta</text>
+
+      <g clipPath="url(#clipIzq)">
+        <polygon points="110,360 340,180 340,290 110,470" className="reflejo-banda" />
+        <polygon points="110,560 340,390 340,445 110,615" className="reflejo-banda" opacity="0.65" />
+      </g>
+      <g clipPath="url(#clipDer)">
+        <polygon points="320,250 530,110 530,210 320,350" className="reflejo-banda" opacity="0.5" />
+        <polygon points="320,510 530,380 530,450 320,580" className="reflejo-banda" opacity="0.35" />
+      </g>
+
+      <g className="lineas-izq">
+        {pisos.map((k) => <line key={`pi-${k}`} x1="120" y1={120 + k} x2="330" y2={60 + k} />)}
+        {colIzq.map((x) => <line key={`ci-${x}`} x1={x} y1={yIzq(x)} x2={x} y2="760" />)}
+      </g>
+      <g className="lineas-der">
+        {pisos.map((k) => <line key={`pd-${k}`} x1="330" y1={60 + k} x2="520" y2={140 + k} />)}
+        {colDer.map((x) => <line key={`cd-${x}`} x1={x} y1={yDer(x)} x2={x} y2="760" />)}
+      </g>
+
+      <line x1="330" y1="60" x2="330" y2="760" className="arista-central" />
+      <polygon points="120,760 120,120 330,60 520,140 520,760" className="borde-torre" />
+
+      <g>
+        <polygon points={ventana.points} className="ventana-alerta" />
+        <circle cx={ventana.cx} cy={ventana.cy} r="18" className="pulso" />
       </g>
     </svg>
   );

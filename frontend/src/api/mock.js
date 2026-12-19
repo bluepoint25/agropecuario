@@ -5,7 +5,9 @@
 import { USUARIOS_DEMO } from './usuarios-demo.js';
 import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
 
-const CLAVE = 'agro.mock.v1';
+const CLAVE = 'agro.mock.v2';
+const ORDEN_CRIT = { urgente: 0, moderada: 1, leve: 2 };
+const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const uid = (p) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 const ahora = () => new Date().toISOString();
@@ -70,6 +72,17 @@ function semilla() {
       motivo: 'Grieta diagonal en muro cerca de un vano: patrón compatible con falla estructural. Requiere visita de ingeniería.',
       cita: { documento: 'manual-propietario', pagina: 22, texto: 'Las fisuras diagonales en muros deben ser informadas de inmediato a la inmobiliaria.' },
       costoEstimado: null, confianza: 0.74, modelo: 'claude-opus-5-5',
+      criticidad: 'urgente', prioridad: 'alta', urgenciaDias: 1,
+      guiaManual: {
+        resumen: 'No intervengas la grieta hasta la evaluación de ingeniería.',
+        pasos: [
+          'Toma una foto semanal con una regla al lado para registrar si crece.',
+          'Evita colgar peso o perforar esa zona del muro.',
+          'Avisa a conserjería si escuchas crujidos, ves desprendimientos o se traban puertas cercanas.',
+        ],
+        advertenciaSeguridad: 'No tapes ni pintes la fisura antes de la inspección técnica.',
+        puedeResolverSolo: false, requiereEmergencia: false,
+      },
     },
     {
       id: 'dec-002', solicitudId: 'sol-002', estado: 'automatica', creadaEn: '2026-12-15T10:06:00Z',
@@ -79,6 +92,16 @@ function semilla() {
       motivo: 'Filtración en grifería de baño: instalación sanitaria dentro de garantía. Se asigna al subcontratista de gasfitería.',
       cita: { documento: 'manual-propietario', pagina: 14, texto: 'Grifería y artefactos sanitarios: garantía de instalaciones.' },
       costoEstimado: 35000, confianza: 0.91, modelo: 'claude-opus-5-5',
+      criticidad: 'moderada', prioridad: 'media', urgenciaDias: 2,
+      guiaManual: {
+        resumen: 'Contén el goteo para evitar humedad en el mueble del baño.',
+        pasos: [
+          'Cierra la llave de paso angular ubicada bajo el lavamanos.',
+          'Coloca un recipiente o paño absorbente bajo la filtración.',
+        ],
+        advertenciaSeguridad: 'No desarmes la grifería si la red sigue presurizada.',
+        puedeResolverSolo: false, requiereEmergencia: false,
+      },
     },
     {
       id: 'dec-003', solicitudId: 'sol-003', estado: 'pendiente', creadaEn: '2026-12-17T18:41:00Z',
@@ -89,6 +112,16 @@ function semilla() {
       motivo: 'Guardapolvo y pintura son terminaciones. La garantía de 3 años venció el 20-08-2025.',
       cita: { documento: 'manual-propietario', pagina: 9, texto: 'Terminaciones: pinturas, guardapolvos, cerámicas.' },
       costoEstimado: null, confianza: 0.88, modelo: 'claude-opus-5-5',
+      criticidad: 'leve', prioridad: 'baja', urgenciaDias: 7,
+      guiaManual: {
+        resumen: 'Es un detalle estético; puedes asegurarlo de forma segura sin esperar visita.',
+        pasos: [
+          'Limpia el polvo del sector y guarda el guardapolvo en un lugar seco.',
+          'Si deseas fijarlo tú, usa adhesivo de montaje para madera siguiendo el tiempo de secado del envase.',
+        ],
+        advertenciaSeguridad: null,
+        puedeResolverSolo: true, requiereEmergencia: false,
+      },
     },
   ];
 
@@ -177,7 +210,7 @@ function usuarioActual() {
 // --- Simulación del agente (solo modo mock) ---------------------------------
 const PALABRAS = [
   { categoria: 'estructura', re: /grieta|fisura diagonal|losa|viga|pilar|muro.*(grieta|fisura)|asentamiento/i },
-  { categoria: 'instalacion', re: /gotea|filtra|filtración|agua|enchufe|eléctric|gas|calefont|desagüe|wc|lavamanos|ducha no|ventana no cierra/i },
+  { categoria: 'instalacion', re: /gotea|filtra|filtración|agua|enchufe|eléctric|gas|calefont|desagüe|wc|lavamanos|ducha no|ventana no cierra|inundaci[oó]n|ca[nñ]er[ií]a/i },
   { categoria: 'mantencion_propietario', re: /hongo|moho|silicona|condensación|sello/i },
   { categoria: 'mal_uso', re: /golpe|rompí|se cayó|mascota|perforé/i },
   { categoria: 'terminacion', re: /pintura|guardapolvo|cerámica|puerta|piso|baldosa|papel|quincaller/i },
@@ -201,16 +234,65 @@ function simularDecision(db, sol) {
   if (confianza < cfg.umbralConfianza) motivos.push(`Confianza ${confianza} bajo el umbral ${cfg.umbralConfianza}`);
   const pagina = { terminacion: 9, instalacion: 14, estructura: 22, mantencion_propietario: 17, mal_uso: 9 }[categoria];
   const frag = db.manual.find((m) => m.pagina === pagina);
+
+  const desc = sol.descripcion;
+  const esEmergencia = /olor a gas|fuga de gas|humo|chispa|corto\s*circuito|tablero|incendio/i.test(desc);
+  const urgenciaDias = categoria === 'estructura' || esEmergencia || /inundaci[oó]n|ca[nñ]er[ií]a rota|agua activa/i.test(desc)
+    ? 1 : categoria === 'instalacion' ? 2 : 7;
+  const criticidad = urgenciaDias === 1 ? 'urgente' : urgenciaDias <= 3 ? 'moderada' : 'leve';
+  const diasRestantes = venceGarantia ? Math.ceil((new Date(venceGarantia) - new Date(hoyIso())) / 86400000) : null;
+  const porVencer = cubierta && diasRestantes !== null && diasRestantes <= cfg.diasAvisoGarantia;
+  const prioridad = criticidad === 'urgente' ? 'alta' : criticidad === 'moderada' ? (porVencer ? 'alta' : 'media') : (porVencer ? 'media' : 'baja');
+
+  let guiaManual = null;
+  if (/gas/i.test(desc) && esEmergencia) {
+    guiaManual = {
+      resumen: 'Posible fuga de gas: prioriza la seguridad de inmediato.',
+      pasos: ['Ventila abriendo puertas y ventanas.', 'Si es seguro, cierra la llave de paso de gas.', 'Evacua el recinto y avisa a conserjería.'],
+      advertenciaSeguridad: 'No enciendas ni apagues luces ni artefactos eléctricos.',
+      puedeResolverSolo: false, requiereEmergencia: true,
+    };
+  } else if (esEmergencia) {
+    guiaManual = {
+      resumen: 'Riesgo eléctrico o de humo: aísla el circuito sin intervenir cables.',
+      pasos: ['Si es seguro acceder al tablero, baja el automático correspondiente.', 'Aleja personas y objetos inflamables del sector.'],
+      advertenciaSeguridad: 'No toques cables expuestos ni manipules el tablero con humedad.',
+      puedeResolverSolo: false, requiereEmergencia: true,
+    };
+  } else if (categoria === 'estructura') {
+    guiaManual = {
+      resumen: 'No intervengas la grieta hasta la revisión de ingeniería.',
+      pasos: ['Fotografía la grieta junto a una regla para seguir su evolución.', 'Evita colgar peso en el muro afectado.'],
+      advertenciaSeguridad: 'No tapes ni pintes la fisura antes de la inspección.',
+      puedeResolverSolo: false, requiereEmergencia: false,
+    };
+  } else if (categoria === 'instalacion' && /agua|gotea|filtra|filtraci[oó]n|lavamanos|ducha|wc|inundaci[oó]n|ca[nñ]er[ií]a/i.test(desc)) {
+    guiaManual = {
+      resumen: 'Contén el agua mientras llega el técnico.',
+      pasos: ['Cierra la llave de paso del artefacto o la general de la vivienda.', 'Seca el sector y ubica un recipiente bajo el goteo.'],
+      advertenciaSeguridad: 'No desarmes cañerías presurizadas ni uses enchufes cercanos si están húmedos.',
+      puedeResolverSolo: false, requiereEmergencia: false,
+    };
+  } else if (categoria === 'mantencion_propietario') {
+    guiaManual = {
+      resumen: 'Corresponde a mantención preventiva que puedes realizar tú mismo.',
+      pasos: ['Ventila el ambiente al menos 20 minutos diarios.', 'Limpia la superficie afectada con producto antihongos y verifica el sello de silicona.'],
+      advertenciaSeguridad: 'Usa guantes y mantén el área ventilada al aplicar limpiadores.',
+      puedeResolverSolo: true, requiereEmergencia: false,
+    };
+  }
+
   return {
     id: uid('dec'), solicitudId: sol.id, estado: motivos.length ? 'pendiente' : 'automatica', creadaEn: ahora(),
     descripcionSolicitud: sol.descripcion, viviendaCodigo: viv.codigo,
-    categoria, cubierta, venceGarantia, responsable, fechaPropuesta: cubierta ? masDias(3) : null,
+    categoria, cubierta, venceGarantia, responsable, fechaPropuesta: cubierta ? masDias(urgenciaDias) : null,
     requiereAprobacion: motivos.length > 0, motivosAprobacion: motivos,
     motivo: `Corresponde a ${ETIQUETA_CATEGORIA[categoria].toLowerCase()} según el manual del propietario (pág. ${pagina}). ${
       venceGarantia ? `Garantía ${cubierta ? 'vigente' : 'vencida'} desde la recepción del ${fechaCorta(viv.fechaRecepcion)}.` : 'No es una falla cubierta por garantía.'
     }`,
     cita: frag ? { documento: frag.documento, pagina: frag.pagina, texto: frag.texto } : null,
     costoEstimado: null, confianza, modelo: 'simulacion-local',
+    criticidad, prioridad, urgenciaDias, guiaManual,
   };
 }
 
@@ -219,9 +301,22 @@ const DECISION_FINAL = ['automatica', 'aprobada', 'corregida'];
 function conResumen(db, sol) {
   if (!sol) return sol;
   const dec = db.decisiones.find((d) => d.id === sol.decisionId);
-  if (!dec || !DECISION_FINAL.includes(dec.estado)) return { ...sol, resumen: null };
+  if (!dec) {
+    return { ...sol, criticidad: null, prioridad: null, urgenciaDias: null, guiaManual: null, resumen: null };
+  }
+  const base = {
+    ...sol,
+    criticidad: dec.criticidad || null,
+    prioridad: dec.prioridad || null,
+    urgenciaDias: dec.urgenciaDias ?? null,
+    guiaManual: dec.guiaManual || null,
+    estadoDecision: dec.estado,
+    categoria: dec.categoria,
+    responsable: dec.responsable,
+  };
+  if (!DECISION_FINAL.includes(dec.estado)) return { ...base, resumen: null };
   const { categoria, cubierta, venceGarantia, fechaPropuesta, motivo, cita } = dec;
-  return { ...sol, resumen: { categoria, cubierta, venceGarantia, fechaPropuesta, motivo, cita } };
+  return { ...base, resumen: { categoria, cubierta, venceGarantia, fechaPropuesta, motivo, cita } };
 }
 
 function crearOrdenDesde(db, dec) {
@@ -290,7 +385,14 @@ export async function mockFetch(method, path, body) {
     if (u?.rol === 'cliente') lista = lista.filter((s) => s.viviendaId === u.viviendaId);
     if (q.estado) lista = lista.filter((s) => s.estado === q.estado);
     if (q.viviendaId) lista = lista.filter((s) => s.viviendaId === q.viviendaId);
-    return res(lista.map((s) => conResumen(db, s)));
+    let salida = lista.map((s) => conResumen(db, s));
+    if (q.criticidad) salida = salida.filter((s) => s.criticidad === q.criticidad);
+    if (q.prioridad) salida = salida.filter((s) => s.prioridad === q.prioridad);
+    if (q.ordenar === 'prioridad') {
+      salida.sort((a, b) => (ORDEN_CRIT[a.criticidad] ?? 3) - (ORDEN_CRIT[b.criticidad] ?? 3)
+        || (ORDEN_PRIO[a.prioridad] ?? 3) - (ORDEN_PRIO[b.prioridad] ?? 3));
+    }
+    return res(salida);
   }
 
   if (ruta === '/archivos/url-subida') {
@@ -310,7 +412,12 @@ export async function mockFetch(method, path, body) {
 
   if (seg[0] === 'decisiones') {
     if (seg.length === 1 && method === 'GET') {
-      return res(db.decisiones.filter((d) => !q.estado || d.estado === q.estado));
+      let listaDec = db.decisiones.filter((d) => !q.estado || d.estado === q.estado);
+      if (q.criticidad) listaDec = listaDec.filter((d) => d.criticidad === q.criticidad);
+      if (q.prioridad) listaDec = listaDec.filter((d) => d.prioridad === q.prioridad);
+      listaDec = [...listaDec].sort((a, b) => (ORDEN_CRIT[a.criticidad] ?? 3) - (ORDEN_CRIT[b.criticidad] ?? 3)
+        || (ORDEN_PRIO[a.prioridad] ?? 3) - (ORDEN_PRIO[b.prioridad] ?? 3));
+      return res(listaDec);
     }
     const dec = db.decisiones.find((d) => d.id === seg[1]);
     if (!dec) throw new Error('404 decisión no encontrada');

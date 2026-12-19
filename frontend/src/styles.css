@@ -352,3 +352,56 @@ textarea { min-height: 80px; resize: vertical; }
 @media print {
   .barra-superior, .lateral, .agente-lateral, .acciones { display: none !important; }
 }
+
+
+/* Semáforo de criticidad, prioridad y guía manual segura */
+.criticidad, .prioridad {
+  display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px;
+  border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap;
+}
+.criticidad-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: currentColor; }
+.crit-urgente { background: var(--mal-suave); color: var(--mal); }
+.crit-moderada { background: var(--aviso-suave); color: var(--aviso); }
+.crit-leve { background: var(--ok-suave); color: var(--ok); }
+
+.prio-alta { background: var(--mal-suave); color: var(--mal); }
+.prio-media { background: var(--aviso-suave); color: var(--aviso); }
+.prio-baja { background: var(--recesado); color: var(--sutil); }
+
+.tabla-clic tbody tr.fila-urgente td:first-child { box-shadow: inset 3px 0 0 var(--mal); }
+.tabla-clic tbody tr.fila-moderada td:first-child { box-shadow: inset 3px 0 0 var(--aviso); }
+.tabla-clic tbody tr.fila-leve td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
+
+.tarjeta.decision.fila-urgente { border-left: 3px solid var(--mal); padding-left: 16px; }
+.tarjeta.decision.fila-moderada { border-left: 3px solid var(--aviso); padding-left: 16px; }
+.tarjeta.decision.fila-leve { border-left: 3px solid var(--ok); padding-left: 16px; }
+
+.resumen-semaforo { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.chip-semaforo {
+  display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px;
+  padding: 4px 10px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+  background: var(--superficie); color: var(--texto); box-shadow: inset 0 0 0 1px var(--linea);
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.chip-semaforo.activo { box-shadow: inset 0 0 0 1.5px var(--fuerte); background: var(--recesado); }
+.chip-semaforo.crit-urgente .criticidad-dot { color: var(--mal); }
+.chip-semaforo.crit-moderada .criticidad-dot { color: var(--aviso); }
+.chip-semaforo.crit-leve .criticidad-dot { color: var(--ok); }
+
+.guia-manual {
+  margin-top: 12px; padding: 12px 14px; border-radius: var(--radio);
+  background: var(--canvas); border-left: 3px solid var(--linea); display: grid; gap: 6px;
+}
+.guia-manual.urgente { border-left-color: var(--mal); background: var(--mal-suave); }
+.guia-manual.moderada { border-left-color: var(--aviso); background: var(--aviso-suave); }
+.guia-manual.leve { border-left-color: var(--ok); background: var(--ok-suave); }
+.guia-manual-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.guia-manual-cabecera strong { font-size: 13px; color: var(--fuerte); }
+.guia-manual p { margin: 0; font-size: 13px; }
+.guia-manual ol { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.guia-advertencia { font-weight: 500; color: var(--mal); font-size: 12.5px; }
+.guia-emergencia { font-size: 12.5px; color: var(--fuerte); font-weight: 500; }
+.aviso-seguridad-form {
+  padding: 10px 12px; border-radius: var(--radio); background: var(--mal-suave);
+  border-left: 3px solid var(--mal); color: var(--mal); font-size: 13px; font-weight: 500;
+}

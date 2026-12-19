@@ -1,0 +1,338 @@
+/* Mapa de incidencias 3D interactivo (CSS preserve-3d, paleta mate + torre celeste cristal) */
+.mapa-barra {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 12px; margin-bottom: 14px;
+}
+.mapa-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.mapa-controles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.mapa-visor {
+  position: relative; width: 100%; height: 580px; border-radius: var(--radio);
+  background: radial-gradient(circle at 50% 35%, #F6F8FA 0%, #E6EBF0 72%, #DCE3EA 100%);
+  border: 1px solid var(--linea); overflow: hidden;
+  user-select: none; touch-action: none; cursor: grab;
+  display: flex; align-items: center; justify-content: center;
+}
+.mapa-visor:active { cursor: grabbing; }
+
+/* Leyenda clicable dentro del visor */
+.mapa-leyenda {
+  position: absolute; top: 14px; left: 14px; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.mapa-chip-leyenda {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 999px; border: 1px solid transparent;
+  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+  background: rgba(255, 255, 255, 0.92); color: var(--texto);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.mapa-chip-leyenda:hover { background: #FFFFFF; border-color: #CBD5E1; }
+.mapa-chip-leyenda.activo { border-color: #3A3F47; background: #FFFFFF; font-weight: 600; }
+
+.mapa-punto { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.mapa-punto.urgente { background: #C83232; }
+.mapa-punto.moderada { background: #D4820A; }
+.mapa-punto.leve { background: #21854D; }
+
+.mapa-pista {
+  position: absolute; bottom: 12px; left: 14px; right: 14px; z-index: 4;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  font-size: 12px; color: #526071; pointer-events: none;
+}
+
+/* Escena 3D */
+.mapa-escena {
+  width: 100%; height: 100%; perspective: 1150px;
+  display: flex; align-items: center; justify-content: center;
+  transition: padding-right 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 860px) {
+  .mapa-visor.con-popover .mapa-escena { padding-right: 340px; }
+}
+.mapa-pivote {
+  position: relative; width: 0; height: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.mapa-pivote.suave { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Plinto base de la torre */
+.mapa-base {
+  position: absolute; width: 340px; height: 340px; left: -170px; top: -170px;
+  transform: translateY(182px) rotateX(90deg);
+  background:
+    linear-gradient(rgba(104, 112, 124, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(104, 112, 124, 0.14) 1px, transparent 1px),
+    #D6DCE3;
+  background-size: 28px 28px;
+  border: 1px solid #BDC7D2;
+  box-shadow: 0 28px 46px rgba(30, 41, 59, 0.22);
+  pointer-events: none;
+}
+
+/* Losas interiores visibles a través del cristal */
+.mapa-losa {
+  position: absolute; width: 204px; height: 204px; left: -102px; top: -102px;
+  background: rgba(173, 216, 238, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+/* Caras del edificio (208x364, 7 pisos de 52px) */
+.mapa-cara {
+  position: absolute; width: 208px; height: 364px; left: -104px; top: -182px;
+  display: grid; grid-template-rows: repeat(7, 1fr);
+  backface-visibility: hidden;
+  border: 1px solid rgba(59, 118, 158, 0.45);
+  box-sizing: border-box;
+}
+.mapa-cara-frente {
+  transform: translateZ(104px);
+  background: linear-gradient(160deg, rgba(220, 239, 249, 0.78) 0%, rgba(166, 212, 235, 0.72) 56%, rgba(119, 180, 214, 0.74) 100%);
+}
+.mapa-cara-der {
+  transform: rotateY(90deg) translateZ(104px);
+  background: linear-gradient(165deg, rgba(137, 192, 222, 0.8) 0%, rgba(88, 149, 188, 0.76) 56%, rgba(59, 118, 158, 0.78) 100%);
+}
+.mapa-cara-atras {
+  transform: rotateY(180deg) translateZ(104px);
+  background: linear-gradient(165deg, rgba(137, 192, 222, 0.76) 0%, rgba(88, 149, 188, 0.74) 56%, rgba(59, 118, 158, 0.78) 100%);
+}
+.mapa-cara-izq {
+  transform: rotateY(-90deg) translateZ(104px);
+  background: linear-gradient(160deg, rgba(206, 232, 246, 0.78) 0%, rgba(151, 202, 229, 0.72) 56%, rgba(103, 166, 202, 0.74) 100%);
+}
+
+/* Techo y caseta superior */
+.mapa-techo {
+  position: absolute; width: 208px; height: 208px; left: -104px; top: -104px;
+  transform: translateY(-182px) rotateX(90deg);
+  background: linear-gradient(135deg, #CBE5F4 0%, #8FC3E0 100%);
+  border: 2px solid #5D98BD;
+  box-shadow: inset 0 0 0 12px rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+.mapa-penthouse { position: absolute; width: 0; height: 0; transform-style: preserve-3d; pointer-events: none; }
+.mapa-ph-cara {
+  position: absolute; width: 88px; height: 22px; left: -44px; top: -11px;
+  background: rgba(114, 174, 210, 0.92); border: 1px solid rgba(59, 118, 158, 0.6);
+}
+.mapa-ph-techo {
+  position: absolute; width: 88px; height: 88px; left: -44px; top: -44px;
+  transform: translateY(-204px) rotateX(90deg);
+  background: #DCEEF8; border: 1px solid #6BA4C8;
+}
+
+/* Filas (pisos) y celdas (departamentos clicables) */
+.mapa-piso {
+  display: grid; grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.56);
+}
+.mapa-piso:last-child { border-bottom: 0; }
+
+.mapa-unidad {
+  position: relative; border: 0; border-right: 1px solid rgba(255, 255, 255, 0.45);
+  background: transparent; color: rgba(24, 52, 74, 0.72);
+  font: inherit; font-size: 11px; font-weight: 600;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.mapa-unidad:last-child { border-right: 0; }
+.mapa-unidad:hover { background: rgba(255, 255, 255, 0.34); color: #0F2B42; }
+
+.mapa-unidad.urgente {
+  background: rgba(200, 50, 50, 0.9); color: #FFFFFF;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 16px rgba(200, 50, 50, 0.42);
+}
+.mapa-unidad.urgente:hover { background: rgba(180, 40, 40, 0.96); color: #FFFFFF; }
+.mapa-unidad.moderada {
+  background: rgba(212, 130, 10, 0.9); color: #FFFFFF;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 16px rgba(212, 130, 10, 0.4);
+}
+.mapa-unidad.moderada:hover { background: rgba(188, 112, 6, 0.96); color: #FFFFFF; }
+.mapa-unidad.leve {
+  background: rgba(33, 133, 77, 0.9); color: #FFFFFF;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 14px rgba(33, 133, 77, 0.38);
+}
+.mapa-unidad.leve:hover { background: rgba(25, 112, 63, 0.96); color: #FFFFFF; }
+.mapa-unidad.sin {
+  background: rgba(100, 116, 139, 0.86); color: #FFFFFF;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.mapa-unidad.seleccionada {
+  box-shadow: inset 0 0 0 2.5px #1E293B, 0 0 20px rgba(15, 23, 42, 0.38);
+}
+.mapa-unidad.atenuada { opacity: 0.3; }
+
+.mapa-badge-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72); color: #FFFFFF; font-size: 9.5px;
+}
+
+/* Condominio El Quillay: 12 casas 3D donde paredes y techo son botones */
+.mapa-terreno-casas {
+  position: absolute; width: 390px; height: 300px; left: -195px; top: -150px;
+  transform: translateY(72px) rotateX(90deg);
+  background:
+    linear-gradient(rgba(104, 112, 124, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(104, 112, 124, 0.14) 1px, transparent 1px),
+    #D6DCE3;
+  background-size: 32px 32px;
+  border: 1px solid #BDC7D2;
+  box-shadow: 0 26px 40px rgba(30, 41, 59, 0.2);
+  pointer-events: none;
+}
+.mapa-casa { position: absolute; width: 0; height: 0; transform-style: preserve-3d; }
+
+.mapa-casa-pared {
+  position: absolute; width: 58px; height: 38px; left: -29px; top: -19px;
+  padding: 0; cursor: pointer;
+  background: linear-gradient(180deg, #CFE8F6 0%, #99C9E3 100%);
+  border: 1px solid rgba(59, 118, 158, 0.55);
+  box-sizing: border-box;
+  backface-visibility: hidden;
+  transition: box-shadow 140ms ease, opacity 140ms ease;
+}
+.mapa-casa-pared.oscura {
+  background: linear-gradient(180deg, #8FC1DD 0%, #5C95B8 100%);
+}
+.mapa-casa-pared:hover {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+/* Paredes coloreadas según criticidad (clara / oscura para conservar profundidad 3D) */
+.mapa-casa-pared.urgente {
+  background: linear-gradient(180deg, #DC4C4C 0%, #B92D2D 100%);
+  border-color: rgba(255, 255, 255, 0.72);
+}
+.mapa-casa-pared.urgente.oscura {
+  background: linear-gradient(180deg, #B92D2D 0%, #8E1F1F 100%);
+}
+.mapa-casa-pared.moderada {
+  background: linear-gradient(180deg, #E59824 0%, #C27408 100%);
+  border-color: rgba(255, 255, 255, 0.72);
+}
+.mapa-casa-pared.moderada.oscura {
+  background: linear-gradient(180deg, #C27408 0%, #975605 100%);
+}
+.mapa-casa-pared.leve {
+  background: linear-gradient(180deg, #2DA463 0%, #1D7A47 100%);
+  border-color: rgba(255, 255, 255, 0.72);
+}
+.mapa-casa-pared.leve.oscura {
+  background: linear-gradient(180deg, #1D7A47 0%, #145B34 100%);
+}
+.mapa-casa-pared.sin {
+  background: linear-gradient(180deg, #79889A 0%, #5B6A7C 100%);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+.mapa-casa-pared.sin.oscura {
+  background: linear-gradient(180deg, #5B6A7C 0%, #445060 100%);
+}
+.mapa-casa-pared.seleccionada { box-shadow: inset 0 0 0 2.5px #1E293B; }
+.mapa-casa-pared.atenuada { opacity: 0.35; }
+
+/* Techo ajustado a 58x58 para calzar exacto con las paredes */
+.mapa-casa-techo {
+  position: absolute; width: 58px; height: 58px; left: -29px; top: -29px;
+  transform: translateY(-19px) rotateX(90deg);
+  box-sizing: border-box;
+  border: 1px solid rgba(59, 118, 158, 0.65);
+  background: #DFEEF7; color: #1E3A52;
+  font: inherit; font-size: 11px; font-weight: 600;
+  cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; transition: box-shadow 140ms ease, opacity 140ms ease;
+}
+.mapa-casa-techo:hover { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9); }
+.mapa-casa-techo.urgente { background: #C83232; color: #FFFFFF; border-color: rgba(255, 255, 255, 0.92); }
+.mapa-casa-techo.moderada { background: #D4820A; color: #FFFFFF; border-color: rgba(255, 255, 255, 0.92); }
+.mapa-casa-techo.leve { background: #21854D; color: #FFFFFF; border-color: rgba(255, 255, 255, 0.92); }
+.mapa-casa-techo.sin { background: #64748B; color: #FFFFFF; border-color: rgba(255, 255, 255, 0.88); }
+.mapa-casa-techo.seleccionada { box-shadow: inset 0 0 0 2.5px #1E293B; }
+.mapa-casa-techo.atenuada { opacity: 0.35; }
+
+/* Tarjeta flotante de detalles directa dentro del mapa 3D */
+.mapa-popover {
+  position: absolute; top: 54px; right: 16px; z-index: 6;
+  width: min(336px, calc(100% - 32px)); max-height: calc(100% - 94px);
+  overflow-y: auto; box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(10px);
+  border: 1px solid #CBD5E1; border-radius: var(--radio);
+  padding: 14px 16px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  cursor: default; user-select: text; touch-action: auto;
+  animation: mapa-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mapa-popover.urgente { border-left: 4px solid var(--mal); }
+.mapa-popover.moderada { border-left: 4px solid var(--aviso); }
+.mapa-popover.leve { border-left: 4px solid var(--ok); }
+.mapa-popover.sin { border-left: 4px solid #64748B; }
+.mapa-popover.compacto { max-width: 280px; }
+
+@keyframes mapa-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+
+.mapa-popover-cab {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+}
+.mapa-popover-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mapa-cerrar {
+  border: 0; background: transparent; color: var(--sutil);
+  font: inherit; font-size: 20px; line-height: 1; cursor: pointer;
+  padding: 2px 6px; border-radius: 6px; flex-shrink: 0;
+}
+.mapa-cerrar:hover { background: var(--recesado); color: var(--texto); }
+
+.mapa-popover-tabs {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+}
+.mapa-tab-inc {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--linea);
+  background: var(--superficie); color: var(--texto);
+  font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.mapa-tab-inc.activo { border-color: var(--fuerte); background: var(--recesado); font-weight: 600; }
+
+.mapa-detalle-vacio { font-size: 13px; color: var(--sutil); margin: 8px 0 0; }
+.mapa-detalle-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+/* Tira inferior compacta de accesos rápidos */
+.mapa-resumen-inferior { margin-top: 14px; }
+.mapa-lista-horizontal {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px;
+}
+.mapa-item {
+  width: 100%; text-align: left; border: 0; border-radius: var(--radio);
+  padding: 10px 12px; cursor: pointer; font: inherit;
+  background: var(--superficie); color: var(--texto);
+  box-shadow: inset 0 0 0 1px var(--linea);
+  display: grid; gap: 4px; transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.mapa-item:hover { background: var(--recesado); }
+.mapa-item.activo { box-shadow: inset 0 0 0 1.5px var(--fuerte); background: var(--recesado); }
+.mapa-item.urgente { border-left: 3px solid var(--mal); }
+.mapa-item.moderada { border-left: 3px solid var(--aviso); }
+.mapa-item.leve { border-left: 3px solid var(--ok); }
+.mapa-item-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mapa-item-desc {
+  font-size: 12.5px; color: var(--sutil); margin: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mapa-popover { animation: none; }
+  .mapa-escena, .mapa-pivote.suave { transition: none; }
+}
+@media (max-width: 859px) {
+  .mapa-visor { height: 500px; }
+  .mapa-popover {
+    top: auto; bottom: 40px; left: 12px; right: 12px;
+    width: auto; max-width: none; max-height: 58%;
+  }
+}

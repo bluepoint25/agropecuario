@@ -11,6 +11,7 @@ import Icono from './components/Icono.jsx';
 import Panel from './pages/postventa/Panel.jsx';
 import Bandeja from './pages/postventa/Bandeja.jsx';
 import Solicitudes from './pages/postventa/Solicitudes.jsx';
+import MapaIncidencias from './pages/postventa/MapaIncidencias.jsx';
 import Viviendas from './pages/postventa/Viviendas.jsx';
 import Garantias from './pages/postventa/Garantias.jsx';
 import Mantenimiento from './pages/postventa/Mantenimiento.jsx';
@@ -36,6 +37,7 @@ const TRABAJADOR = [
   ['Principal', [
     ['/panel', 'Inicio', Panel],
     ['/solicitudes', 'Reclamos', Solicitudes],
+    ['/mapa', 'Mapa de incidencias', MapaIncidencias],
   ]],
   ['Postventa', [
     ['/bandeja', 'Bandeja del agente', Bandeja],
@@ -88,8 +90,8 @@ const SUPERADMIN = [
 
 // Ícono de cada ruta del menú (cf-icons)
 const ICONOS = {
-  '/panel': 'home', '/inicio': 'home', '/solicitudes': 'list', '/bandeja': 'notifications',
-  '/viviendas': 'office-branch', '/garantias': 'shield', '/mantenimiento': 'chart',
+  '/panel': 'home', '/inicio': 'home', '/solicitudes': 'list', '/mapa': 'office-branch',
+  '/bandeja': 'notifications', '/viviendas': 'office-branch', '/garantias': 'shield', '/mantenimiento': 'chart',
   '/ordenes': 'clipboard', '/agenda': 'calendar', '/cierre': 'ok-sign', '/desempeno': 'bolt',
   '/proveedores': 'teams', '/quien-paga': 'user', '/gasto': 'credit-card', '/expediente': 'file',
   '/resumen-costos': 'chart', '/usuarios': 'user-multi', '/instrucciones': 'speech', '/config-agente': 'gear',
