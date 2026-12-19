@@ -63,22 +63,49 @@ export default function Reportar() {
     return () => URL.revokeObjectURL(url);
   }, [foto]);
 
+  const [urgencia, setUrgencia] = useState(null);
   const enviar = async (e) => {
     e.preventDefault();
     setEnviando(true);
     setError(null);
     try {
       const fotoKey = foto ? await subirFoto(foto) : null;
-      const sol = await api.crearSolicitud({ viviendaId: usuario.viviendaId, descripcion, disponibilidad, fotoKey });
+      const sol = await api.crearSolicitud({ viviendaId: usuario.viviendaId || undefined, descripcion, disponibilidad, fotoKey });
       // El agente decide en segundo plano; "Mis solicitudes" se actualiza sola.
       // Si falla, la solicitud queda en la bandeja de postventa para revisión manual.
       if (config.apiMode !== 'mock') api.analizar(sol.id).catch(() => {});
+      // Urgencia ("se rompió", "fuga", "sin agua"...): la API ya propuso el primer bloque libre
+      if (sol.urgencia) {
+        setUrgencia(sol.urgencia);
+        setEnviando(false);
+        return;
+      }
       navegar('/mis-solicitudes');
     } catch (err) {
       setError(err.message);
       setEnviando(false);
     }
   };
+
+  if (urgencia) {
+    return (
+      <Pagina titulo="Reclamo urgente registrado" subtitulo="Lo marcamos como prioridad. Postventa confirma la visita y te avisamos.">
+        <Tarjeta className="urgencia-resultado">
+          <p><strong>{urgencia.mensaje}</strong></p>
+          {urgencia.visita && (
+            <p className="sutil">
+              Visita propuesta: {urgencia.visita.fecha} a las {urgencia.visita.hora} · {urgencia.visita.maestro} ({urgencia.visita.especialidad}).
+              Te llamaremos para que confirmes marcando 1.
+            </p>
+          )}
+          <div className="acciones">
+            <button className="boton" onClick={() => navegar('/agendar')}>Ver mis visitas</button>
+            <button className="boton secundario" onClick={() => navegar('/mis-solicitudes')}>Mis solicitudes</button>
+          </div>
+        </Tarjeta>
+      </Pagina>
+    );
+  }
 
   return (
     <Pagina titulo="Reportar un problema" subtitulo="Cuéntanos qué pasa. El agente revisa tu garantía y te propone una visita.">

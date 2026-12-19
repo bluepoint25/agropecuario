@@ -1,0 +1,48 @@
+import { api } from '../../api/client.js';
+import { useCarga } from '../../lib/useCarga.js';
+import { Estado, Kpi, Pagina, Tarjeta } from '../../components/ui.jsx';
+import { Etiqueta } from '../../lib/formato.js';
+
+const TONO = { enviada: 'ok', simulada: 'neutro', fallida: 'mal', respondida: 'info', pendiente: 'aviso' };
+const CANAL = { llamada: 'Llamada', whatsapp: 'WhatsApp', sms: 'SMS', email: 'Correo' };
+
+// Registro de avisos: llamadas, WhatsApp, SMS y correos (reales con Twilio/Resend o simulados).
+export default function Notificaciones() {
+  const { datos, error, cargando, recargar } = useCarga(() => api.notificaciones(), [], 15000);
+  const avisos = useCarga(() => api.estadoAvisos(), []);
+  const lista = datos || [];
+
+  return (
+    <Pagina
+      titulo="Avisos enviados"
+      subtitulo="Confirmaciones de visita, recordatorios de pago y respaldos de solicitud resuelta. Los teléfonos se muestran enmascarados."
+      acciones={<button className="boton secundario" onClick={recargar}>Actualizar</button>}
+    >
+      {avisos.datos && (
+        <div className="kpis">
+          {Object.entries(CANAL).map(([k, t]) => (
+            <Kpi key={k} etiqueta={t} valor={avisos.datos[k] || '—'} nota={avisos.datos[k] === 'simulado' ? 'sin credenciales: queda registrado' : 'envío real'} />
+          ))}
+        </div>
+      )}
+      <Tarjeta>
+        <Estado cargando={cargando} error={error} vacio={lista.length === 0 && 'Aún no hay avisos.'}>
+          <table className="tabla">
+            <thead><tr><th>Fecha</th><th>Canal</th><th>Destino</th><th>Mensaje</th><th>Estado</th></tr></thead>
+            <tbody>
+              {lista.map((n) => (
+                <tr key={n.id}>
+                  <td>{n.creadaEn?.slice(0, 16).replace('T', ' ')}</td>
+                  <td>{CANAL[n.canal] || n.canal}</td>
+                  <td className="sutil">{n.destino}</td>
+                  <td><strong>{n.asunto}</strong><br /><span className="sutil">{n.mensaje?.slice(0, 160)}</span></td>
+                  <td><Etiqueta tono={TONO[n.estado] || 'neutro'}>{n.estado}</Etiqueta>{n.detalle && <div className="sutil">{String(n.detalle).slice(0, 80)}</div>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Estado>
+      </Tarjeta>
+    </Pagina>
+  );
+}

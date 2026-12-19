@@ -14,6 +14,8 @@ module Agro
 end
 
 require_relative 'agro/config'
+require_relative 'agro/limites'
+require_relative 'agro/trazas'
 require_relative 'agro/reglas'
 require_relative 'agro/api_client'
 require_relative 'agro/clasificador'

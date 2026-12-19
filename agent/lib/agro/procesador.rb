@@ -37,6 +37,8 @@ module Agro
       Agro.logger.info("Decisión #{guardada&.dig('id')} para #{sol['id']}: #{decision['categoria']}, " \
                        "aprobación=#{decision['requiereAprobacion']} (#{decision['motivosAprobacion'].join('; ')})")
 
+      marcar_urgente(sol, propuesta)
+
       unless decision['requiereAprobacion']
         @api.crear_orden(
           'solicitudId' => sol['id'], 'decisionId' => guardada['id'],
@@ -81,6 +83,16 @@ module Agro
     private
 
     def hoy = @hoy.call
+
+    # El agente también detecta urgencias (urgencia 1 día = riesgo). La regla de palabras
+    # ya corre en la API al crear el reclamo; esto cubre lo que la regla no ve.
+    def marcar_urgente(sol, propuesta)
+      return if sol['urgente'] || propuesta['urgenciaDias'].to_i != 1 || !@api.respond_to?(:marcar_urgente)
+
+      @api.marcar_urgente(sol['id'], "El agente detectó riesgo: #{propuesta['motivo']}".slice(0, 300))
+    rescue StandardError => e
+      Agro.logger.warn("No se pudo marcar urgente #{sol['id']}: #{e.message}")
+    end
 
     # Si el modelo falla o rechaza, la solicitud no se pierde: queda para
     # revisión humana con confianza 0.

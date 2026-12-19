@@ -405,3 +405,58 @@ textarea { min-height: 80px; resize: vertical; }
   padding: 10px 12px; border-radius: var(--radio); background: var(--mal-suave);
   border-left: 3px solid var(--mal); color: var(--mal); font-size: 13px; font-weight: 500;
 }
+
+/* ---------- Agenda de maestros, arriendos y pagos ---------- */
+.login-form { width: 100%; max-width: none; }
+.login-separador { display: flex; align-items: center; gap: 10px; width: 100%; color: var(--sutil); font-size: 12px; margin: 8px 0 2px; }
+.login-separador::before, .login-separador::after { content: ''; flex: 1; height: 1px; background: var(--hairline); }
+
+.filtros { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nota-corta { min-width: 0; width: 150px; }
+.lista-simple { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.nota-fuente { font-size: 12px; margin-top: 16px; }
+
+.agenda-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.agenda-dia h4 { margin: 0 0 8px; font-size: 13px; text-transform: capitalize; }
+.agenda-hora { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 0; border-top: 1px solid var(--hairline); }
+.agenda-hora > .sutil { width: 42px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.bloque {
+  font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--linea);
+  background: var(--superficie); color: var(--texto); cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+.bloque .sutil { font-size: 11px; }
+.bloque:active { transform: scale(0.97); }
+.bloque.elegido { background: var(--texto); color: var(--superficie); border-color: var(--texto); }
+.bloque.elegido .sutil { color: inherit; opacity: 0.75; }
+.bloque.ocupado { cursor: default; color: var(--sutil); background: var(--recesado); border-style: dashed; }
+@media (hover: hover) and (pointer: fine) { button.bloque:not(.elegido):hover { border-color: var(--texto); } }
+
+.lista-visitas { list-style: none; margin: 0; padding: 0; display: grid; }
+.lista-visitas li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
+.lista-visitas li.urgente { box-shadow: inset 3px 0 0 var(--mal); padding-left: 10px; }
+.lista-visitas li strong { text-transform: capitalize; }
+
+.propiedades { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.propiedad-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.propiedad-cabecera h3 { margin: 0; }
+.propiedad-cabecera p { margin: 2px 0 0; }
+.tarjeta.propiedad.con-atraso, .tarjeta.alerta-critica { box-shadow: inset 3px 0 0 var(--mal); padding-left: 14px; }
+.cobros-estado { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 10px 0; }
+.cobro-celda { display: grid; gap: 2px; padding: 8px; border-radius: 8px; background: var(--recesado); font-size: 13px; }
+.cobro-celda.atrasado { background: var(--mal-suave); }
+
+.disponibilidad td, .disponibilidad th { text-align: center; }
+.disponibilidad td:first-child { text-align: left; font-variant-numeric: tabular-nums; }
+.casilla { display: inline-flex; padding: 4px; cursor: pointer; }
+.casilla input { width: 16px; height: 16px; cursor: pointer; }
+
+.tabla tr.fila-urgente td:first-child { box-shadow: inset 3px 0 0 var(--mal); padding-left: 8px; }
+.reasignar { margin-top: 6px; }
+.reasignar select { max-width: 260px; }
+.en-linea { display: flex; align-items: center; gap: 8px; }
+.sin-corte { white-space: nowrap; text-transform: capitalize; }
+.tabla td.celda-ancha { min-width: 220px; white-space: normal; }
+.recorte { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--sutil); }
+.visita-estado { margin: 6px 0; }

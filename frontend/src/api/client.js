@@ -28,7 +28,11 @@ async function request(method, path, body) {
   }
   if (!res.ok) {
     const texto = await res.text().catch(() => '');
-    throw new Error(`${method} ${path} → ${res.status} ${texto}`.trim());
+    let detalle = texto;
+    try { detalle = JSON.parse(texto).error || texto; } catch { /* texto plano */ }
+    const e = new Error(detalle || `${method} ${path} → ${res.status}`);
+    e.status = res.status;
+    throw e;
   }
   if (res.status === 204) return null;
   return res.json();
@@ -73,6 +77,38 @@ export const api = {
   // Administración de usuarios (admin y superadmin)
   usuarios: () => request('GET', '/usuarios'),
   cambiarRol: (id, rol) => request('PUT', `/usuarios/${id}/rol`, { rol }),
+  crearUsuario: (data) => request('POST', '/usuarios', data),
+  editarUsuario: (id, data) => request('PATCH', `/usuarios/${id}`, data),
+  // Agenda de maestros (lunes a viernes, bloques de 9, 11, 13 y 15 h)
+  maestros: () => request('GET', '/maestros'),
+  disponibilidad: (id) => request('GET', `/maestros/${id}/disponibilidad`),
+  guardarDisponibilidad: (id, bloques) => request('PUT', `/maestros/${id}/disponibilidad`, { bloques }),
+  bloques: (params) => request('GET', `/agenda/bloques${qs(params)}`),
+  diaHabil: () => request('GET', '/agenda/dia-habil'),
+  visitas: (params) => request('GET', `/visitas${qs(params)}`),
+  agendarVisita: (data) => request('POST', '/visitas', data),
+  confirmarVisita: (id) => request('POST', `/visitas/${id}/confirmar`),
+  reasignarVisita: (id, data) => request('POST', `/visitas/${id}/reasignar`, data),
+  visitaRealizada: (id, notas) => request('POST', `/visitas/${id}/realizada`, { notas }),
+  cancelarVisita: (id, motivo) => request('POST', `/visitas/${id}/cancelar`, { motivo }),
+  llamarCliente: (id) => request('POST', `/visitas/${id}/llamar`),
+  responderVisita: (id, digito) => request('POST', `/visitas/${id}/respuesta`, { digito }),
+  notificaciones: () => request('GET', '/notificaciones'),
+  estadoAvisos: () => request('GET', '/avisos/estado'),
+  kpis: () => request('GET', '/kpis'),
+  // Propiedades, arrendatarios y cobros
+  propiedades: () => request('GET', '/propiedades'),
+  agregarArrendatario: (id, data) => request('POST', `/propiedades/${id}/arrendatario`, data),
+  terminarArriendo: (id) => request('POST', `/propiedades/${id}/arrendatario/terminar`),
+  cobros: (params) => request('GET', `/cobros${qs(params)}`),
+  pagarCobro: (id) => request('POST', `/cobros/${id}/pagar`),
+  pagarPrueba: (id) => request('POST', `/cobros/${id}/pagar-prueba`),
+  verificarPago: (id, paymentId) => request('POST', `/cobros/${id}/verificar${qs({ payment_id: paymentId })}`),
+  recordatorios: () => request('POST', '/cobros/recordatorios'),
+  generarMes: () => request('POST', '/cobros/generar-mes'),
+  // Datos públicos (feriados, UF, permisos de edificación, Mercado Público)
+  fuentesDatos: () => request('GET', '/datos/fuentes'),
+  importarDatos: () => request('POST', '/datos/importar'),
 };
 
 // Sube una foto: pide una URL firmada a la API y la sube directo al bucket privado.

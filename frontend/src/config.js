@@ -18,5 +18,7 @@ export const ROLES = {
   superadmin: { etiqueta: 'Superadmin', descripcion: 'Configura el agente y su prompt' },
   admin: { etiqueta: 'Admin', descripcion: 'Gestiona usuarios y roles' },
   trabajador: { etiqueta: 'Trabajador', descripcion: 'Postventa, órdenes y finanzas' },
-  cliente: { etiqueta: 'Cliente', descripcion: 'Propietario: reclamos y su vivienda' },
+  cliente: { etiqueta: 'Cliente', descripcion: 'Propietario: reclamos, agenda y arriendos' },
+  maestro: { etiqueta: 'Maestro', descripcion: 'Su agenda de visitas y disponibilidad' },
+  arrendatario: { etiqueta: 'Arrendatario', descripcion: 'Paga arriendo y cuentas, reporta fallas' },
 };
