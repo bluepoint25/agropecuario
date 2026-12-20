@@ -129,7 +129,7 @@ h3 { font-size: 16px; font-weight: 600; color: var(--fuerte); margin: 0 0 12px; 
 .confianza.baja .barra span { background: var(--aviso); }
 
 .decision header { display: flex; justify-content: space-between; gap: 16px; }
-.decision-confianza { display: grid; justify-items: end; align-content: start; min-width: 110px; }
+.decision-confianza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .decision-detalles { margin-top: 12px; }
 .seguimiento-reclamo { border-left: 3px solid var(--acento); padding: 4px 10px; margin: 8px 0; }
 .seguimiento-reclamo p { margin-bottom: 0; }

@@ -99,11 +99,6 @@ function TarjetaDecision({ d, alCambiar, alConfirmar }) {
           <p className="mono sutil">Reclamo {d.solicitudId}</p>
           <p>{d.descripcionSolicitud}</p>
         </div>
-        {Number.isFinite(d.confianza) && d.modelo !== 'ninguno' && (
-          <div className="decision-confianza">
-            <span className="sutil">Confianza estimada</span> <Confianza valor={d.confianza} />
-          </div>
-        )}
       </header>
 
       {d.estado === 'pendiente' && (
@@ -115,6 +110,9 @@ function TarjetaDecision({ d, alCambiar, alConfirmar }) {
           “{d.cita.texto}” <span className="sutil">— {d.cita.documento}, pág. {d.cita.pagina}</span>
         </blockquote>
       ) : <p className="sutil">No hay una cita del manual para esta decisión.</p>}
+      {Number.isFinite(d.confianza) && d.modelo !== 'ninguno' && (
+        <p className="decision-confianza sutil">Confianza estimada <Confianza valor={d.confianza} /></p>
+      )}
 
       <dl className="datos">
         <dt>Categoría</dt><dd><Categoria valor={d.categoria} /></dd>
