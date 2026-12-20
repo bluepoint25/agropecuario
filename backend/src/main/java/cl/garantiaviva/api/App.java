@@ -734,8 +734,9 @@ public final class App {
         throw new Falla(403, "Tu rol no tiene acceso a órdenes");
     }
 
-    private static final String VISITA_INICIADA = "exists (select 1 from visitas v where v.solicitud_id = o.solicitud_id"
-            + " and v.estado in ('agendada', 'realizada') and v.fecha = o.fecha_visita and v.fecha + v.hora <= ?::timestamp)";
+    private static final String VISITA_INICIADA = "(select v.fecha + v.hora from visitas v where v.solicitud_id = o.solicitud_id"
+            + " and v.estado in ('agendada', 'realizada') and v.fecha = o.fecha_visita"
+            + " order by case when v.estado = 'agendada' then 0 else 1 end, v.creada_en desc, v.id desc limit 1) <= ?::timestamp";
 
     private void ordenes(Context ctx) {
         String resp = filtroResponsable(usuario(ctx));

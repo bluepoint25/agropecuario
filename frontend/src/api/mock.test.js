@@ -71,6 +71,24 @@ test('registrar una visita realizada no cierra su reparación sin foto', async (
   assert.equal((await get(`/solicitudes/${o.solicitudId}`)).estado, 'cerrada');
 });
 
+test('una visita histórica no permite cerrar antes del seguimiento del mismo día', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-21T12:00:00').getTime() });
+  const [o] = await get('/ordenes?estado=agendada&paraCierre=true');
+  const db = JSON.parse(localStorage.getItem('agro.mock.v2'));
+  db.ordenes.find((x) => x.id === o.id).fechaVisita = '2026-12-21';
+  db.visitas = db.visitas.filter((v) => v.solicitudId !== o.solicitudId);
+  db.visitas.push(
+    { id: 'pasada', solicitudId: o.solicitudId, fecha: '2026-12-21', hora: '09:00', estado: 'realizada', creadaEn: '2026-12-20T09:00:00Z' },
+    { id: 'seguimiento', solicitudId: o.solicitudId, fecha: '2026-12-21', hora: '15:00', estado: 'agendada', creadaEn: '2026-12-21T09:00:00Z' },
+  );
+  localStorage.setItem('agro.mock.v2', JSON.stringify(db));
+  assert.ok(!(await get('/ordenes?estado=agendada&paraCierre=true')).some((x) => x.id === o.id));
+  await assert.rejects(patch(`/ordenes/${o.id}`, { estado: 'cerrada', fotoCierreKey: 'solicitudes/demo/cierre.jpg' }), { status: 409 });
+  t.mock.timers.tick(4 * 60 * 60 * 1000);
+  assert.ok((await get('/ordenes?estado=agendada&paraCierre=true')).some((x) => x.id === o.id));
+  await patch(`/ordenes/${o.id}`, { estado: 'cerrada', fotoCierreKey: 'solicitudes/demo/cierre.jpg' });
+});
+
 test('aprobar después de confirmar la visita conserva fecha y permite cierre con evidencia', async () => {
   await get('/visitas');
   const db = JSON.parse(localStorage.getItem('agro.mock.v2'));

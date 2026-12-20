@@ -500,8 +500,10 @@ export async function mockFetch(method, path, body) {
   }
 
   if (seg[0] === 'ordenes') {
-    const visitaIniciada = (o) => (db.visitas || []).some((v) => v.solicitudId === o.solicitudId
-      && ['agendada', 'realizada'].includes(v.estado) && v.fecha === o.fechaVisita && new Date(`${v.fecha}T${v.hora}`) <= new Date());
+    const visitaIniciada = (o) => {
+      const v = visitaParaOrden(db, o.solicitudId, o.fechaVisita);
+      return o.fechaVisita && v && new Date(`${v.fecha}T${v.hora}`) <= new Date();
+    };
     if (method === 'PATCH') {
       const o = db.ordenes.find((x) => x.id === seg[1]);
       if (!o) throw Object.assign(new Error('Orden no encontrada.'), { status: 404 });
