@@ -1,4 +1,6 @@
 import { garantiasVivienda, fechaCorta } from '../lib/garantia.js';
+import { api } from '../api/client.js';
+import { useCarga } from '../lib/useCarga.js';
 
 const TIPOS = {
   estructura: { titulo: 'Estructura de tu casa', ejemplos: 'Cimientos, muros que sostienen la casa, vigas y pilares.' },
@@ -7,11 +9,15 @@ const TIPOS = {
 };
 
 export default function GarantiasCirculares({ vivienda }) {
-  const garantias = garantiasVivienda(vivienda).sort((a, b) => b.anios - a.anios);
+  const { datos, error, recargar } = useCarga(() => api.garantias(vivienda.id), [vivienda.id]);
+  const plazos = datos && Object.fromEntries(datos.map((g) => [g.tipo, g.anios]));
+  const garantias = datos ? garantiasVivienda(vivienda, plazos).sort((a, b) => b.anios - a.anios) : [];
   return (
     <section aria-label="Tiempo que queda de garantía">
       <h2>Las garantías de tu casa</h2>
       <p className="sutil">El color del círculo muestra cuánto tiempo queda. Son plazos distintos según el problema.</p>
+      {!datos && <p role="status">{error ? <>No pudimos cargar los plazos. <button className="boton secundario" onClick={recargar}>Reintentar</button></> : 'Cargando los plazos de tu vivienda…'}</p>}
+      {datos && (plazos.estructura !== 10 || plazos.instalacion !== 5 || plazos.terminacion !== 3) && <p className="sutil">Administración personalizó estos plazos para la demo. Los plazos legales de referencia son 10, 5 y 3 años.</p>}
       {vivienda.fuente && <p className="sutil">{vivienda.fuente === 'demo' ? 'Fechas de ejemplo para la demostración.' : 'Cálculo referencial con las fechas registradas. Confirma los documentos DOM y CBR con tu inmobiliaria.'}</p>}
       <div className="garantias-circulares">
         {garantias.map((g) => (
