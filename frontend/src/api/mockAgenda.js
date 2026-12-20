@@ -52,10 +52,20 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   const visibles = (v) => postventa || u?.rol === 'admin' || u?.id === v.maestroId || clienteVisita(v);
   const requierePostventa = () => { if (!postventa) fallo(403, 'Postventa coordina la visita.'); };
   const guardarVisita = (v) => { guardar(db); return v; };
+  const sincronizarOrden = (v) => {
+    const orden = db.ordenes.find((o) => o.solicitudId === v.solicitudId);
+    if (!orden || !['asignada', 'agendada'].includes(orden.estado)) return;
+    const agendadas = db.visitas.filter((otra) => otra.solicitudId === v.solicitudId && otra.estado === 'agendada');
+    const actual = agendadas.at(-1);
+    if (!actual && (orden.estado !== 'agendada' || orden.fechaVisita !== v.fecha)) return;
+    orden.estado = actual ? 'agendada' : 'asignada';
+    orden.fechaVisita = actual?.fecha ?? null;
+  };
   const confirmar = (v) => {
     v.estado = 'agendada';
     const sol = db.solicitudes.find((s) => s.id === v.solicitudId);
     if (sol && !['cerrada', 'rechazada'].includes(sol.estado)) sol.estado = 'agendada';
+    sincronizarOrden(v);
   };
   const elegirBloque = (excluirId = null) => {
     const bloque = bloquesLibres(db, { dias: 1, maestroId: body.maestroId, desde: body.fecha }, excluirId)
@@ -122,10 +132,13 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
     case 'reasignar':
       requierePostventa();
       Object.assign(v, elegirBloque(v.id), { confirmacionCliente: 'pendiente' });
+      if (v.estado === 'agendada') sincronizarOrden(v);
       return guardarVisita(v);
     case 'cancelar':
       if (!postventa && !clienteVisita(v)) fallo(403, 'No puedes cancelar esta visita.');
+      const estabaAgendada = v.estado === 'agendada';
       v.estado = 'cancelada';
+      if (estabaAgendada) sincronizarOrden(v);
       return guardarVisita(v);
     case 'realizada': {
       if (!postventa && u?.id !== v.maestroId) fallo(403, 'No puedes cerrar esta visita.');

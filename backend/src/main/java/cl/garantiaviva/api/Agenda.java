@@ -393,6 +393,17 @@ final class Agenda {
 
     // --------------------------------------------------- acciones de la visita
 
+    private void sincronizarOrden(Map<String, Object> v) {
+        Object solicitud = v.get("solicitudId");
+        if (solicitud == null) return;
+        db.ejecutar("with fecha as (select (select fecha from visitas where solicitud_id = ? and estado = 'agendada'"
+                + " order by creada_en desc, id desc limit 1) as visita)"
+                + " update ordenes set estado = case when fecha.visita is null then 'asignada' else 'agendada' end,"
+                + " fecha_visita = fecha.visita from fecha where solicitud_id = ? and estado in ('asignada','agendada')"
+                + " and (fecha.visita is not null or (estado = 'agendada' and fecha_visita = ?::date))",
+                solicitud, solicitud, v.get("fecha"));
+    }
+
     private void confirmar(Context ctx) {
         Usuario u = rol(ctx, "inmobiliaria");
         Map<String, Object> v = visita(ctx.pathParam("id"));
@@ -403,6 +414,7 @@ final class Agenda {
                     v.get("solicitudId"));
         }
         Map<String, Object> nueva = visita((String) v.get("id"));
+        sincronizarOrden(nueva);
         avisarAgendada(nueva);
         llamarCliente(nueva);
         ctx.json(nueva);
@@ -429,7 +441,10 @@ final class Agenda {
             });
         }
         Map<String, Object> nueva = visita((String) v.get("id"));
-        if ("agendada".equals(nueva.get("estado"))) avisarAgendada(nueva);
+        if ("agendada".equals(nueva.get("estado"))) {
+            sincronizarOrden(nueva);
+            avisarAgendada(nueva);
+        }
         ctx.json(nueva);
     }
 
@@ -450,6 +465,7 @@ final class Agenda {
         Map<String, Object> v = visitaVisible(ctx, ctx.pathParam("id"));
         if (!List.of("propuesta", "agendada").contains(v.get("estado"))) throw new Falla(409, "La visita ya no se puede cancelar");
         db.ejecutar("update visitas set estado = 'cancelada', cancelada_en = now() where id = ?", v.get("id"));
+        if ("agendada".equals(v.get("estado"))) sincronizarOrden(v);
         avisos.aUsuario((String) v.get("maestroId"), List.of("whatsapp"), "Visita cancelada",
                 "Se canceló la visita del " + cuando(v) + ". El bloque quedó libre.", (String) v.get("id"), null);
         ctx.json(visita((String) v.get("id")));
@@ -483,6 +499,7 @@ final class Agenda {
                 db.ejecutar("update solicitudes set estado = 'agendada' where id = ? and estado not in ('cerrada','rechazada')",
                         v.get("solicitudId"));
             }
+            sincronizarOrden(v);
             avisarAgendada(visita(visitaId));
         }
         db.ejecutar("insert into notificaciones (canal, usuario_id, asunto, mensaje, estado, proveedor, visita_id)"
@@ -600,6 +617,7 @@ final class Agenda {
         }
         db.ejecutar("update visitas set estado = 'cancelada', cancelada_en = now(), resultado = ?, evidencia = ?::jsonb,"
                 + " informe = ? where id = ?", resultado, json, informe, v.get("id"));
+        if ("agendada".equals(v.get("estado"))) sincronizarOrden(v);
         String porque = "ausente".equals(resultado) ? "El maestro no encontró a nadie en la visita del " + cuando(v) + "."
                 : "El maestro indicó que debe volver: " + informe;
         Map<String, Object> nueva = ofrecerSiguiente(v, porque);
