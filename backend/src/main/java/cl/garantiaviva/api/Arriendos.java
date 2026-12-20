@@ -160,7 +160,7 @@ final class Arriendos {
         if (montoUf <= 0 || montoUf > 500) throw new Falla(400, "El arriendo debe estar entre 0 y 500 UF");
         if (dia < 1 || dia > 28) throw new Falla(400, "Día de pago entre 1 y 28");
 
-        String arrId = db.tx(() -> {
+        Map<String, Object> alta = db.tx(() -> {
             Map<String, Object> existente = db.uno("select id, rol from usuarios where lower(email) = ?", email);
             String uid;
             if (existente != null) {
@@ -176,11 +176,11 @@ final class Arriendos {
                     + " values (?, ?, ?, ?, current_date) returning id", v.get("id"), uid, montoUf, dia).get("id");
             db.ejecutar("update viviendas set arrendatario = ? where id = ?", nombre, v.get("id"));
             generarCobros((String) v.get("id"), YearMonth.now(Calendario.CHILE));
-            return id;
+            return Map.<String, Object>of("id", id, "nuevaCuenta", existente == null);
         });
         Map<String, Object> a = db.uno("select a.id, a.monto_uf, a.dia_pago, u.id as arrendatario_id, u.nombre from arriendos a"
-                + " join usuarios u on u.id = a.arrendatario_id where a.id = ?", arrId);
-        if (clave == null) a.put("avisoInvitacion", cuentas.invitar((String) a.get("arrendatarioId")));
+                + " join usuarios u on u.id = a.arrendatario_id where a.id = ?", alta.get("id"));
+        if (clave == null && Boolean.TRUE.equals(alta.get("nuevaCuenta"))) a.put("avisoInvitacion", cuentas.invitar((String) a.get("arrendatarioId")));
         avisos.aUsuario((String) a.get("arrendatarioId"), List.of("whatsapp", "email"), "Bienvenido a PostLlave",
                 "Quedó registrado como arrendatario de " + v.get("codigo") + ". Arriendo de " + montoUf
                         + " UF con pago el día " + dia + " de cada mes. Puede pagar desde su cuenta.", null, null);
