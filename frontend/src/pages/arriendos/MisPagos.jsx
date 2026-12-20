@@ -43,7 +43,7 @@ export default function MisPagos() {
         {fallo && <p className="error">{fallo}</p>}
         <Tarjeta titulo="Pendientes">
           {porPagar.length === 0 ? <p className="ok-texto">Estás al día.</p> : (
-            <ul className="cobros-residente" aria-label="Cargos pendientes">
+            <ul className="cobros-residente" role="list" aria-label="Cargos pendientes">
                 {porPagar.map((c) => (
                   <li className="cobro-residente" key={c.id}>
                     <div className="cobro-concepto">
@@ -59,7 +59,7 @@ export default function MisPagos() {
         </Tarjeta>
         {pagados.length > 0 && (
           <Tarjeta titulo="Pagados">
-            <ul className="cobros-residente" aria-label="Cargos pagados">
+            <ul className="cobros-residente" role="list" aria-label="Cargos pagados">
                 {pagados.slice(0, 20).map((c) => (
                   <li className="cobro-residente" key={c.id}>
                     <div className="cobro-concepto">{TIPO_COBRO[c.tipo]} <span className="sutil">· {periodo(c.periodo)}</span></div>
