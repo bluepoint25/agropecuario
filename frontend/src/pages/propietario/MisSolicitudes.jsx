@@ -62,6 +62,7 @@ export default function MisSolicitudes() {
             const criticidad = s.criticidad || s.resumen?.criticidad;
             const prioridad = s.prioridad || s.resumen?.prioridad;
             const guiaManual = s.guiaManual || s.resumen?.guiaManual;
+            const guiaUrgente = guiaManual?.requiereEmergencia || criticidad === 'urgente';
             const visita = porReclamo.get(s.id);
             const paso = visita && pasoVisita(visita);
             const coberturaPendiente = s.estado === 'pendiente_aprobacion' || s.estadoDecision === 'pendiente';
@@ -85,9 +86,10 @@ export default function MisSolicitudes() {
                     <p><strong>Cobertura en revisión.</strong> {EXPLICACION.pendiente_aprobacion}</p>
                   )}
                 </div>
-                {(s.resumen || guiaManual) && <details className="detalle-ayuda"><summary>Por qué tomamos esta decisión y qué dice el manual</summary>
+                {guiaUrgente && <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Qué hacer ahora por tu seguridad" />}
+                {(s.resumen || (!guiaUrgente && guiaManual)) && <details className="detalle-ayuda"><summary>Por qué tomamos esta decisión y qué dice el manual</summary>
                   {s.resumen && <Resumen r={s.resumen} />}
-                  <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Guía del manual para tu vivienda" />
+                  {!guiaUrgente && <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Guía del manual para tu vivienda" />}
                 </details>}
               </article>
             );
