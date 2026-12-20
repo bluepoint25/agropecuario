@@ -1,5 +1,5 @@
 import { HORAS } from '../lib/formato.js';
-import { cuentasMock } from './usuarios-demo.js';
+import { arrendatarioIdMock, cuentasMock } from './usuarios-demo.js';
 
 const maestros = () => cuentasMock().filter((u) => u.rol === 'maestro' && u.activo !== false);
 const ACTIVAS = ['propuesta', 'agendada'];
@@ -44,7 +44,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   const postventa = ['trabajador', 'superadmin'].includes(u?.rol);
   const clienteVisita = (v) => Boolean(u && (v.clienteId === u.id
     || (u.viviendaId && v.viviendaId === u.viviendaId)
-    || (u.rol === 'arrendatario' && db.viviendas.some((x) => x.id === v.viviendaId && x.arrendatario === u.nombre))));
+    || (u.rol === 'arrendatario' && db.viviendas.some((x) => x.id === v.viviendaId && arrendatarioIdMock(x) === u.id))));
   const visibles = (v) => postventa || u?.rol === 'admin' || u?.id === v.maestroId || clienteVisita(v);
   const requierePostventa = () => { if (!postventa) fallo(403, 'Postventa coordina la visita.'); };
   const guardarVisita = (v) => { guardar(db); return v; };

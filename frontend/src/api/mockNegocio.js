@@ -1,5 +1,5 @@
 // Flujos de negocio locales: no consulta fuentes, cobra dinero ni envía avisos reales.
-import { cuentasMock } from './usuarios-demo.js';
+import { arrendatarioIdMock, cuentasMock } from './usuarios-demo.js';
 
 const hoy = () => new Date().toLocaleDateString('en-CA');
 const mes = () => hoy().slice(0, 7);
@@ -9,20 +9,35 @@ const TIPOS = { arriendo: 480000, luz: 24000, agua: 16000, gas: 18000, gastos_co
 const gestion = (u) => ['trabajador', 'superadmin', 'admin'].includes(u.rol);
 
 function inicializar(db) {
-  if (db.cobros) return;
-  db.arriendos = db.viviendas.filter((v) => v.arrendatario).map((v) => ({
+  const primeraVez = !db.cobros;
+  db.arriendos ??= db.viviendas.filter((v) => v.arrendatario).map((v) => ({
     viviendaId: v.id, nombre: v.arrendatario, montoUf: 12, diaPago: 5,
   }));
-  db.cobros = [];
-  generar(db);
+  for (const a of db.arriendos) {
+    const v = db.viviendas.find((x) => x.id === a.viviendaId);
+    a.id ??= `arriendo-inicial-${a.viviendaId}`;
+    a.arrendatarioId ??= arrendatarioIdMock(v);
+    v.arrendatarioId = a.arrendatarioId;
+  }
+  db.cobros ??= [];
+  for (const c of db.cobros) {
+    const a = db.arriendos.find((x) => x.viviendaId === c.viviendaId);
+    if (!c.arriendoId) {
+      c.arriendoId = a?.id || `arriendo-inicial-${c.viviendaId}`;
+      c.arrendatarioId = a?.arrendatarioId ?? null;
+      c.arrendatario = a?.nombre;
+    }
+  }
+  if (primeraVez) generar(db);
 }
 
 function generar(db) {
   let creados = 0;
   for (const a of db.arriendos) {
     for (const [tipo, monto] of Object.entries(TIPOS)) {
-      if (db.cobros.some((c) => c.viviendaId === a.viviendaId && c.tipo === tipo && c.periodo === mes())) continue;
-      db.cobros.push({ id: crypto.randomUUID(), viviendaId: a.viviendaId, tipo, periodo: mes(),
+      if (db.cobros.some((c) => c.arriendoId === a.id && c.tipo === tipo && c.periodo === mes())) continue;
+      db.cobros.push({ id: crypto.randomUUID(), viviendaId: a.viviendaId, arriendoId: a.id,
+        arrendatarioId: a.arrendatarioId, arrendatario: a.nombre, tipo, periodo: mes(),
         monto: tipo === 'arriendo' ? Math.round(a.montoUf * UF) : monto,
         vence: `${mes()}-${String(a.diaPago).padStart(2, '0')}`, estado: 'pendiente' });
       creados++;
@@ -60,12 +75,12 @@ export function rutaNegocio(db, u, method, ruta, q, body, guardar) {
   inicializar(db);
   const viviendas = db.viviendas.filter((v) => gestion(u)
     || (u.rol === 'cliente' && v.id === u.viviendaId)
-    || (u.rol === 'arrendatario' && v.arrendatario === u.nombre));
+    || (u.rol === 'arrendatario' && arrendatarioIdMock(v) === u.id));
   const visible = (x) => viviendas.some((v) => v.id === x.viviendaId);
-  const cobros = db.cobros.filter(visible).map((c) => ({ ...c,
+  const cobros = db.cobros.filter((c) => u.rol === 'arrendatario' ? c.arrendatarioId === u.id : visible(c)).map((c) => ({ ...c,
     estado: c.pagadoEn ? 'pagado' : c.vence < hoy() ? 'atrasado' : 'pendiente',
     viviendaCodigo: db.viviendas.find((v) => v.id === c.viviendaId)?.codigo,
-    arrendatario: db.arriendos.find((a) => a.viviendaId === c.viviendaId)?.nombre }));
+    arrendatario: cuentasMock().find((a) => a.id === c.arrendatarioId)?.nombre || c.arrendatario }));
   const persistir = (r) => { guardar(db); return r; };
   const exigirGestion = () => { if (!gestion(u)) fallo(403, 'Solo administración y postventa gestionan estos datos.'); };
 
@@ -73,7 +88,8 @@ export function rutaNegocio(db, u, method, ruta, q, body, guardar) {
     if (method === 'GET' && !id) return persistir({ uf: { valor: UF, fecha: hoy(), simulada: true }, propiedades: viviendas.map((v) => {
       const a = db.arriendos.find((x) => x.viviendaId === v.id);
       const cs = cobros.filter((c) => c.viviendaId === v.id);
-      return { ...v, montoUf: a?.montoUf, diaPago: a?.diaPago, arrendatarioTelefono: a?.telefono, cobros: cs,
+      return { ...v, arrendatario: a ? cuentasMock().find((u) => u.id === a.arrendatarioId)?.nombre || a.nombre : null,
+        montoUf: a?.montoUf, diaPago: a?.diaPago, arrendatarioTelefono: a?.telefono, cobros: cs,
         resumen: { estado: cs.some((c) => c.estado === 'atrasado') ? 'atrasado' : cs.some((c) => c.estado === 'pendiente') ? 'pendiente' : 'pagado' } };
     }) });
     const v = viviendas.find((x) => x.id === id);
@@ -81,6 +97,7 @@ export function rutaNegocio(db, u, method, ruta, q, body, guardar) {
     if (method === 'POST' && accion === 'arrendatario') {
       if (ruta.endsWith('/terminar')) {
         v.arrendatario = null;
+        v.arrendatarioId = null;
         db.arriendos = db.arriendos.filter((a) => a.viviendaId !== id);
         return persistir({ terminado: true });
       }
@@ -97,8 +114,11 @@ export function rutaNegocio(db, u, method, ruta, q, body, guardar) {
         window.dispatchEvent(new Event('postllave:cuentas'));
       }
       v.arrendatario = cuenta.nombre;
+      v.arrendatarioId = cuenta.id;
+      const actual = db.arriendos.find((a) => a.viviendaId === id && a.arrendatarioId === cuenta.id);
       db.arriendos = db.arriendos.filter((a) => a.viviendaId !== id);
-      db.arriendos.push({ viviendaId: id, nombre: cuenta.nombre, telefono: body.telefono, montoUf: body.montoUf, diaPago: body.diaPago });
+      db.arriendos.push({ id: actual?.id || crypto.randomUUID(), arrendatarioId: cuenta.id,
+        viviendaId: id, nombre: cuenta.nombre, telefono: body.telefono, montoUf: body.montoUf, diaPago: body.diaPago });
       generar(db);
       return persistir({ ...v, simulado: true });
     }

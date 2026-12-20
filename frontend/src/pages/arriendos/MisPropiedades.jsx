@@ -37,7 +37,7 @@ export default function MisPropiedades() {
 function Propiedad({ p, abierta, onAbrir, onCambio }) {
   // Último período de cada tipo
   const actuales = {};
-  for (const c of p.cobros || []) if (!actuales[c.tipo] || c.periodo > actuales[c.tipo].periodo) actuales[c.tipo] = c;
+  for (const c of p.cobros || []) if (!actuales[c.tipo] || c.periodo >= actuales[c.tipo].periodo) actuales[c.tipo] = c;
   const atrasados = (p.cobros || []).filter((c) => c.estado === 'atrasado');
 
   return (

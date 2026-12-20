@@ -2,7 +2,7 @@
 // Responde las mismas rutas que la API Java y guarda el estado en
 // localStorage. El "agente" de este archivo es una simulación con reglas
 // simples; el agente real vive en agent/ y usa Google Gemini.
-import { USUARIOS_DEMO, cuentasMock } from './usuarios-demo.js';
+import { USUARIOS_DEMO, arrendatarioIdMock, cuentasMock } from './usuarios-demo.js';
 import { rutaAgenda } from './mockAgenda.js';
 import { rutaNegocio } from './mockNegocio.js';
 import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
@@ -376,7 +376,7 @@ export async function mockFetch(method, path, body) {
 
   const viviendasVisibles = () => {
     if (u?.rol === 'cliente') return db.viviendas.filter((v) => v.id === u.viviendaId);
-    if (u?.rol === 'arrendatario') return db.viviendas.filter((v) => v.arrendatario === u.nombre);
+    if (u?.rol === 'arrendatario') return db.viviendas.filter((v) => arrendatarioIdMock(v) === u.id);
     return db.viviendas;
   };
   // El trabajador ve postventa, constructora y subcontratistas; el superadmin, todo

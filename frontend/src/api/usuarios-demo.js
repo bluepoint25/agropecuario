@@ -16,3 +16,11 @@ export function cuentasMock() {
   return [...USUARIOS_DEMO.map((u) => ({ ...u, email: `${u.id.replace('u-', '')}@demo.cl`, activo: true })), ...c.nuevas]
     .map((u) => ({ ...u, ...(c.editadas[u.id] || {}), rol: roles[u.id] || u.rol }));
 }
+
+// Compatibilidad con viviendas guardadas antes de enlazar la cuenta por ID.
+export function arrendatarioIdMock(vivienda) {
+  if (Object.hasOwn(vivienda, 'arrendatarioId')) return vivienda.arrendatarioId;
+  const originales = JSON.parse(localStorage.getItem('agro.cuentas') || '{"nuevas":[]}').nuevas || [];
+  return [...cuentasMock(), ...USUARIOS_DEMO, ...originales]
+    .find((u) => u.rol === 'arrendatario' && u.nombre === vivienda.arrendatario)?.id ?? null;
+}

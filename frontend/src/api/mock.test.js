@@ -104,6 +104,41 @@ test('propietario agrega arrendatario local; terminar conserva cobros pendientes
   assert.equal(p.cobros.length, 5);
 });
 
+test('cada contrato conserva sus cobros al cambiar al arrendatario en el mismo mes', async () => {
+  entrar('arrendatario');
+  const anteriores = await get('/cobros');
+  await post(`/cobros/${anteriores[0].id}/pagar-prueba`);
+  entrar('trabajador');
+  await post('/propiedades/viv-302/arrendatario', { nombre: 'Nueva residente', email: 'nueva@demo.cl', montoUf: 20, diaPago: 28 });
+  const nueva = cuentasMock().find((u) => u.email === 'nueva@demo.cl');
+  sessionStorage.setItem('agro.usuario', JSON.stringify(nueva));
+  const actuales = await get('/cobros');
+  assert.equal(actuales.length, 5);
+  assert.ok(actuales.every((c) => !anteriores.some((a) => a.id === c.id) && c.estado !== 'pagado'));
+  assert.equal(actuales.find((c) => c.tipo === 'arriendo').monto, 800000);
+  assert.ok(actuales.every((c) => c.vence.endsWith('-28')));
+  await assert.rejects(post(`/cobros/${anteriores[0].id}/pagar-prueba`), { status: 404 });
+  entrar('arrendatario');
+  assert.equal((await get('/cobros')).length, 5);
+  assert.equal((await get('/cobros')).find((c) => c.id === anteriores[0].id).estado, 'pagado');
+  assert.deepEqual(await get('/viviendas'), []);
+  entrar('trabajador');
+  assert.equal((await post('/cobros/generar-mes')).creados, 0);
+  assert.equal((await get('/cobros')).length, 10);
+});
+
+test('corregir el nombre del arrendatario conserva acceso a sus cobros y vivienda', async () => {
+  entrar('arrendatario');
+  const antes = await get('/cobros');
+  entrar('admin');
+  await patch('/usuarios/u-arrendatario', { nombre: 'Diego Soto corregido' });
+  entrar('arrendatario');
+  const despues = await get('/cobros');
+  assert.deepEqual(despues.map((c) => c.id), antes.map((c) => c.id));
+  assert.ok(despues.every((c) => c.arrendatario === 'Diego Soto corregido'));
+  assert.ok((await get('/viviendas')).some((v) => v.id === 'viv-302'));
+});
+
 test('finanzas calcula pagador y mantiene costo y aprobación tras volver a consultar', async () => {
   const filas = await get('/finanzas');
   assert.ok(filas.length > 0);
