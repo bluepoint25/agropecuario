@@ -734,11 +734,18 @@ public final class App {
         throw new Falla(403, "Tu rol no tiene acceso a órdenes");
     }
 
+    private static final String VISITA_INICIADA = "exists (select 1 from visitas v where v.solicitud_id = o.solicitud_id"
+            + " and v.estado = 'agendada' and v.fecha = o.fecha_visita and v.fecha + v.hora <= ?::timestamp)";
+
     private void ordenes(Context ctx) {
         String resp = filtroResponsable(usuario(ctx));
         String estado = ctx.queryParam("estado");
-        List<Map<String, Object>> l = db.lista(SQL_ORDEN + " where (?::text is null or o.responsable = ?) and (?::text is null or o.estado = ?)"
-                + " order by o.fecha_propuesta", resp, resp, estado, estado);
+        boolean paraCierre = "true".equals(ctx.queryParam("paraCierre"));
+        String sql = SQL_ORDEN + " where (?::text is null or o.responsable = ?) and (?::text is null or o.estado = ?)";
+        String ordenar = " order by o.fecha_propuesta";
+        List<Map<String, Object>> l = paraCierre
+                ? db.lista(sql + " and " + VISITA_INICIADA + ordenar, resp, resp, estado, estado, Calendario.ahora().toString())
+                : db.lista(sql + ordenar, resp, resp, estado, estado);
         l.forEach(this::conFoto);
         ctx.json(l);
     }
@@ -771,6 +778,10 @@ public final class App {
         db.tx(() -> {
             Map<String, Object> o = db.uno("select id, solicitud_id, responsable from ordenes where id = ? for update", id);
             if (o == null || (resp != null && !resp.equals(o.get("responsable")))) throw new Falla(404, "Orden no encontrada");
+            if ("cerrada".equals(estado) && db.uno("select id from ordenes o where id = ? and o.estado = 'agendada' and " + VISITA_INICIADA,
+                    id, Calendario.ahora().toString()) == null) {
+                throw new Falla(409, "Solo se cierran órdenes cuya visita agendada ya empezó");
+            }
             db.ejecutar("update ordenes set estado = coalesce(?, estado), fecha_visita = coalesce(?::date, fecha_visita),"
                             + " foto_cierre_key = coalesce(?, foto_cierre_key), observaciones = coalesce(?, observaciones),"
                             + " cerrada_en = case when ? = 'cerrada' then now() else cerrada_en end where id = ?",

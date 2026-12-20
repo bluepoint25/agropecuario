@@ -467,15 +467,21 @@ export async function mockFetch(method, path, body) {
   }
 
   if (seg[0] === 'ordenes') {
+    const visitaIniciada = (o) => (db.visitas || []).some((v) => v.solicitudId === o.solicitudId
+      && v.estado === 'agendada' && v.fecha === o.fechaVisita && new Date(`${v.fecha}T${v.hora}`) <= new Date());
     if (method === 'PATCH') {
       const o = db.ordenes.find((x) => x.id === seg[1]);
+      if (body.estado === 'cerrada' && (o.estado !== 'agendada' || !visitaIniciada(o))) {
+        throw Object.assign(new Error('Solo se cierran órdenes cuya visita agendada ya empezó'), { status: 409 });
+      }
       Object.assign(o, body);
       const sol = db.solicitudes.find((s) => s.id === o.solicitudId);
       if (sol) sol.estado = o.estado === 'cerrada' ? 'cerrada' : o.estado === 'agendada' ? 'agendada' : sol.estado;
       guardar(db);
       return res(o);
     }
-    return res(db.ordenes.filter((o) => esMia(o.responsable)).filter((o) => !q.estado || o.estado === q.estado));
+    return res(db.ordenes.filter((o) => esMia(o.responsable) && (!q.estado || o.estado === q.estado)
+      && (q.paraCierre !== 'true' || visitaIniciada(o))));
   }
 
   if (ruta === '/alertas') {
