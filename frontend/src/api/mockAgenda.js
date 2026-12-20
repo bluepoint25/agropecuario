@@ -1,10 +1,18 @@
 import { HORAS } from '../lib/formato.js';
-import { USUARIOS_DEMO } from './usuarios-demo.js';
+import { arrendatarioIdMock, cuentasMock } from './usuarios-demo.js';
 
-const MAESTROS = USUARIOS_DEMO.filter((u) => u.rol === 'maestro');
+const maestros = () => cuentasMock().filter((u) => u.rol === 'maestro' && u.activo !== false);
 const ACTIVAS = ['propuesta', 'agendada'];
 const DIAS = [1, 2, 3, 4, 5];
 const DISPONIBILIDAD = DIAS.flatMap((diaSemana) => HORAS.map((hora) => ({ diaSemana, hora })));
+
+// La cita confirmada vigente tiene prioridad sobre el historial de visitas.
+export function visitaParaOrden(db, solicitudId, fecha) {
+  return (db.visitas || []).filter((v) => v.solicitudId === solicitudId
+    && ['agendada', 'realizada'].includes(v.estado) && (!fecha || v.fecha === fecha))
+    .sort((a, b) => Number(b.estado === 'agendada') - Number(a.estado === 'agendada')
+      || (b.creadaEn || '').localeCompare(a.creadaEn || '') || b.id.localeCompare(a.id))[0];
+}
 
 function fallo(status, mensaje) {
   throw Object.assign(new Error(mensaje), { status });
@@ -26,7 +34,7 @@ function bloquesLibres(db, { dias, maestroId, desde }, excluirId = null) {
     const fecha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     for (const hora of HORAS) {
       if (new Date(`${fecha}T${hora}`) < ahora) continue;
-      for (const m of MAESTROS) {
+      for (const m of maestros()) {
         if (maestroId && m.id !== maestroId) continue;
         if (!(db.disponibilidad?.[m.id] ?? DISPONIBILIDAD).some((b) => b.diaSemana === diaSemana && b.hora === hora)) continue;
         if (db.visitas.some((v) => v.id !== excluirId && v.maestroId === m.id && v.fecha === fecha && v.hora === hora && ACTIVAS.includes(v.estado))) continue;
@@ -44,7 +52,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   const postventa = ['trabajador', 'superadmin'].includes(u?.rol);
   const clienteVisita = (v) => Boolean(u && (v.clienteId === u.id
     || (u.viviendaId && v.viviendaId === u.viviendaId)
-    || (u.rol === 'arrendatario' && db.viviendas.some((x) => x.id === v.viviendaId && x.arrendatario === u.nombre))));
+    || (u.rol === 'arrendatario' && db.viviendas.some((x) => x.id === v.viviendaId && arrendatarioIdMock(x) === u.id))));
   const visibles = (v) => postventa || u?.rol === 'admin' || u?.id === v.maestroId || clienteVisita(v);
   const requierePostventa = () => { if (!postventa) fallo(403, 'Postventa coordina la visita.'); };
   const guardarVisita = (v) => { guardar(db); return v; };
@@ -71,12 +79,12 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   };
 
   if (ruta === '/agenda/bloques' && method === 'GET') return { bloques: bloquesLibres(db, q) };
-  if (ruta === '/avisos/estado' && method === 'GET') return { llamada: 'simulada', whatsapp: 'simulado', email: 'simulado' };
+  if (ruta === '/avisos/estado' && method === 'GET') return { llamada: 'simulado', whatsapp: 'simulado', sms: 'simulado', email: 'simulado' };
   if (ruta === '/notificaciones' && method === 'GET') return [];
-  if (ruta === '/maestros' && method === 'GET') return MAESTROS;
+  if (ruta === '/maestros' && method === 'GET') return maestros();
   if (area === 'maestros' && accion === 'disponibilidad') {
     if (!postventa && u?.id !== id) fallo(403, 'No puedes cambiar la disponibilidad de otro maestro.');
-    if (!MAESTROS.some((m) => m.id === id)) fallo(404, 'Maestro no encontrado.');
+    if (!maestros().some((m) => m.id === id)) fallo(404, 'Maestro no encontrado.');
     db.disponibilidad ??= {};
     if (method === 'PUT') {
       db.disponibilidad[id] = body.bloques.filter((b) => DIAS.includes(b.diaSemana) && HORAS.includes(b.hora));
@@ -97,7 +105,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
     if (solicitudId && !solicitud) fallo(404, 'Reclamo no encontrado.');
     const viviendaId = solicitud?.viviendaId || body.viviendaId;
     const vivienda = db.viviendas.find((v) => v.id === viviendaId);
-    const propietario = USUARIOS_DEMO.find((x) => x.rol === 'cliente' && x.viviendaId === viviendaId);
+    const propietario = cuentasMock().find((x) => x.rol === 'cliente' && x.viviendaId === viviendaId && x.activo !== false);
     const decision = db.decisiones.find((d) => d.id === solicitud?.decisionId);
     const v = {
       ...elegirBloque(), id: crypto.randomUUID(), direccion, unidad, telefono, notas, solicitudId, viviendaId,
@@ -141,10 +149,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
       if (v.estado !== 'agendada' || new Date(`${v.fecha}T${v.hora}`) > new Date()) fallo(409, 'La visita aún no empieza.');
       v.estado = 'realizada';
       v.notas = body.observaciones || v.notas;
-      const sol = db.solicitudes.find((s) => s.id === v.solicitudId);
-      if (sol) sol.estado = 'cerrada';
-      const orden = db.ordenes.find((o) => o.solicitudId === v.solicitudId);
-      if (orden) orden.estado = 'cerrada';
+      // Registrar la visita no sustituye el cierre de la orden con foto.
       return guardarVisita(v);
     }
     case 'llamar':

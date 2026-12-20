@@ -105,7 +105,7 @@ function AgendaPorReclamo({ solicitudId }) {
       {mensaje && <p className="ok-texto" role="status">{mensaje}</p>}
 
       {proximas.length > 0 && (
-        <Tarjeta titulo={postventa ? 'Próximas visitas' : 'Mis próximas visitas'}>
+        <Tarjeta titulo="Visitas pendientes de realizar">
           <ul className="lista-visitas">
             {proximas.map((v) => (
               <li key={v.id} className={v.urgente ? 'urgente' : ''}>
@@ -223,7 +223,7 @@ function AgendaPorReclamo({ solicitudId }) {
                 <tr key={v.id}>
                   <td>{diaLargo(v.fecha)} {v.hora}</td>
                   <td>{v.maestro}</td>
-                  <td><Etiqueta tono={TONO_VISITA[v.estado]}>{v.estado === 'realizada' ? 'solicitud resuelta' : v.estado}</Etiqueta></td>
+                  <td><Etiqueta tono={TONO_VISITA[v.estado]}>{v.estado === 'realizada' ? 'Visita realizada' : v.estado}</Etiqueta></td>
                   <td className="sutil">{v.notas || v.descripcion || '—'}</td>
                 </tr>
               ))}

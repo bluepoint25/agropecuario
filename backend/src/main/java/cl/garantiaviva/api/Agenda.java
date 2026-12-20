@@ -396,12 +396,17 @@ final class Agenda {
     private void sincronizarOrden(Map<String, Object> v) {
         Object solicitud = v.get("solicitudId");
         if (solicitud == null) return;
-        db.ejecutar("with fecha as (select (select fecha from visitas where solicitud_id = ? and estado = 'agendada'"
-                + " order by creada_en desc, id desc limit 1) as visita)"
-                + " update ordenes set estado = case when fecha.visita is null then 'asignada' else 'agendada' end,"
-                + " fecha_visita = fecha.visita from fecha where solicitud_id = ? and estado in ('asignada','agendada')"
-                + " and (fecha.visita is not null or (estado = 'agendada' and fecha_visita = ?::date))",
-                solicitud, solicitud, v.get("fecha"));
+        db.tx(() -> {
+            // Crear la orden usa el mismo bloqueo: no perder una cancelación concurrente.
+            db.uno("select id from solicitudes where id = ? for update", solicitud);
+            db.ejecutar("with fecha as (select (select fecha from visitas where solicitud_id = ? and estado = 'agendada'"
+                    + " order by creada_en desc, id desc limit 1) as visita)"
+                    + " update ordenes set estado = case when fecha.visita is null then 'asignada' else 'agendada' end,"
+                    + " fecha_visita = fecha.visita from fecha where solicitud_id = ? and estado in ('asignada','agendada')"
+                    + " and (fecha.visita is not null or (estado = 'agendada' and fecha_visita = ?::date))",
+                    solicitud, solicitud, v.get("fecha"));
+            return null;
+        });
     }
 
     private void confirmar(Context ctx) {
@@ -641,17 +646,11 @@ final class Agenda {
     private void cerrar(Map<String, Object> v, String observaciones, String por) {
         db.ejecutar("update visitas set estado = 'realizada', realizada_en = now(),"
                 + " notas = coalesce(?, notas) where id = ? and estado = 'agendada'", observaciones, v.get("id"));
-        if (v.get("solicitudId") != null) {
-            db.ejecutar("update solicitudes set estado = 'cerrada' where id = ?", v.get("solicitudId"));
-            db.ejecutar("update ordenes set estado = 'cerrada', cerrada_en = now(), fecha_visita = ?::date,"
-                    + " observaciones = coalesce(?, observaciones) where solicitud_id = ? and estado <> 'cerrada'",
-                    v.get("fecha"), observaciones, v.get("solicitudId"));
-        }
         String resumen = "Respaldo PostLlave: la visita del " + cuando(v) + " con " + v.get("maestro") + " en "
                 + v.get("direccion") + ", " + v.get("unidad") + " quedó REALIZADA"
-                + (v.get("descripcion") != null ? ". Solicitud resuelta: " + v.get("descripcion") : "")
+                + ". Postventa debe verificar y cerrar la reparación con una foto del trabajo terminado"
                 + ". Código: " + v.get("id") + ".";
-        avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Su solicitud fue resuelta", resumen, (String) v.get("id"), null);
+        avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Su visita fue registrada", resumen, (String) v.get("id"), null);
         avisarTrabajadores("Visita realizada (" + v.get("viviendaCodigo") + ")", resumen + " Cerrada por: " + por + ".",
                 (String) v.get("id"));
     }
