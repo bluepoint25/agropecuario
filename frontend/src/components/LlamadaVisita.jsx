@@ -51,7 +51,9 @@ export default function LlamadaVisita({ visita: v, postventa = false, onCambio }
   return (
     <section className="llamada-visita" aria-label="Llamada para confirmar la visita">
       <div className="llamada-titulo"><span aria-hidden="true">☎</span><div><h3>Te llamamos para confirmar</h3><p>No tienes que saber de reparaciones. Solo dinos si estarás en casa.</p></div></div>
-      {registro && <p className="llamada-registro" role="status">{ESTADOS[registro.estado] || 'Llamada registrada'}{registro.destino ? ` · ${registro.destino}` : ''}</p>}
+      {registro && <p className="llamada-registro" role="status">Historial de llamadas · {registro.estado === 'respondida' && v.confirmacionCliente === 'pendiente'
+        ? 'Respuesta de un horario anterior. Falta confirmar la hora actual.'
+        : ESTADOS[registro.estado] || 'Llamada registrada'}{registro.destino ? ` · ${registro.destino}` : ''}</p>}
       {avisos.error && <p className="sutil">No pudimos cargar el registro de llamadas. <button type="button" className="boton chico secundario" onClick={avisos.recargar}>Reintentar</button></p>}
       <p className="sutil">Ejemplo de audio: no llama a ningún teléfono ni confirma la visita.</p>
       {vozDisponible && <button type="button" className="boton secundario" aria-pressed={escuchando} onClick={escuchar}>{escuchando ? 'Detener audio' : 'Escuchar ejemplo de llamada'}</button>}
