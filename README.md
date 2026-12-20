@@ -66,7 +66,7 @@ Todo se despliega como **un solo proyecto de Vercel con Services** ([vercel.json
 - **Humano en el ciclo, y aprende de él.** Las correcciones de postventa entran al prompt como ejemplos.
 - **Si el modelo falla, nada se pierde.** Un rechazo o un error deja la solicitud en la bandeja para revisión manual. Si se usa Claude, además se activa el fallback del lado de Anthropic (`server-side-fallback-2026-07-01`).
 - **Secretos solo del lado del servidor.** La clave del modelo, la del rol de servicio de Supabase, el secreto JWT y la contraseña de la base viven en variables cifradas de Vercel. La API entra a Postgres con un rol propio con permisos mínimos (no el de servicio) y sirve las fotos con URLs firmadas de 1 hora. El agente solo acepta llamadas con `X-Agent-Token`.
-- **Límites del agente en código.** Los temas ajenos a la inmobiliaria (salud, programación, política) se bloquean antes de llamar al modelo. Lo simple va a un modelo barato (`gemini-3.5-flash-lite`) y lo complejo o urgente a uno más capaz (`gemini-3.5-flash`), con vuelta al barato si este falla ([agent/lib/agro/limites.rb](agent/lib/agro/limites.rb)).
+- **Límites del agente en código.** Los temas ajenos a la inmobiliaria (salud, programación, política) se bloquean antes de llamar al modelo. Lo simple va a un modelo barato (`gemini-3.5-flash-lite`) y lo complejo o urgente a uno más capaz (`gemini-3.5-flash`), con vuelta al barato si falla o no responde en 35 segundos, sin repetir un reclamo ya registrado ([agent/lib/agro/limites.rb](agent/lib/agro/limites.rb)).
 - **El agente también actúa sin que nadie lo llame.** Dos tareas programadas en [vercel.json](vercel.json) (Vercel Schedules) llaman a `POST /api/tareas/{tarea}`, protegido con `CRON_SECRET`: la diaria (8:00 de Chile) actualiza feriados y UF, genera los cobros del mes, envía recordatorios y corre la revisión de mantenimiento; la de visitas (cada hora hábil) cierra las visitas terminadas y manda el respaldo. Cada paso es idempotente y un fallo no detiene a los demás.
 - **Una sola plataforma de despliegue.** Partimos con Terraform sobre AWS (S3, CloudFront, Cognito, EventBridge). Para el plazo de la hackathon lo descartamos y movimos todo a Vercel + Supabase: un despliegue atómico de los tres servicios, previews por rama y sin infraestructura que mantener. El código de AWS se eliminó del repositorio.
 
@@ -90,7 +90,7 @@ VITE_API_MODE=http API_PROXY_TARGET=http://localhost:8081 npm run dev
 
 Sin backend, `VITE_API_MODE=mock npm run dev` levanta el frontend con datos en el navegador.
 
-Tests del agente: `cd agent && docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"` (35 tests: reglas de garantía, procesador, límites de temas y urgencias, y permisos de las herramientas del chat).
+Tests del agente: `cd agent && docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"` (37 tests: reglas de garantía, procesador, límites de temas y urgencias, respaldo del modelo y permisos de las herramientas del chat).
 
 Tests de la API: `cd backend && docker run --rm -v "$PWD:/src" -w /src maven:3.9-eclipse-temurin-21 mvn -q test` (19 tests: urgencias, días hábiles y feriados, permisos por rol y avisos). GitHub Actions corre ambos y compila el frontend en cada PR.
 
