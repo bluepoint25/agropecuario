@@ -506,6 +506,9 @@ export async function mockFetch(method, path, body) {
     if (!dec) throw new Error('404 decisión no encontrada');
     const sol = db.solicitudes.find((s) => s.id === dec.solicitudId);
     if (seg[2] === 'aprobar') {
+      if (['terminacion', 'instalacion', 'estructura'].includes(dec.categoria) && !dec.venceGarantia) {
+        throw new Error('Esta propuesta no pudo calcular la garantía. Completa la fecha y corrige la cobertura de la propuesta antes de aprobarla.');
+      }
       dec.estado = 'aprobada';
       if (dec.cubierta) crearOrdenDesde(db, dec);
       else sol.estado = 'rechazada';

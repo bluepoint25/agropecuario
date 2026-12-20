@@ -313,3 +313,17 @@ test('la garantía del propietario usa el mismo plazo configurado que postventa'
   assert.equal(g.anios, 8);
   assert.equal(g.vence, '2032-03-01');
 });
+
+test('registrar CBR no permite aprobar un rechazo calculado sin fecha: exige corregirlo', async () => {
+  entrar('trabajador');
+  await get('/decisiones');
+  const db = JSON.parse(localStorage.getItem('agro.mock.v2'));
+  Object.assign(db.decisiones[0], { categoria: 'terminacion', cubierta: false, venceGarantia: null });
+  localStorage.setItem('agro.mock.v2', JSON.stringify(db));
+  await patch('/viviendas/viv-504/fechas', { fechaInscripcion: '2026-01-01' });
+  await assert.rejects(post('/decisiones/dec-001/aprobar'), /corrige la cobertura/);
+  const d = await post('/decisiones/dec-001/corregir', { cubierta: true, responsable: 'constructora', fechaPropuesta: '2026-12-28', motivo: 'Inscripción verificada: cobertura vigente' });
+  assert.equal(d.estado, 'corregida');
+  assert.equal(d.cubierta, true);
+  assert.notEqual((await get('/solicitudes')).find((s) => s.id === d.solicitudId).estado, 'rechazada');
+});
