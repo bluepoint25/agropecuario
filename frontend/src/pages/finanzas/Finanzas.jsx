@@ -51,7 +51,7 @@ export function QuienPaga() {
 
   return (
     <Pagina
-      titulo="Quién paga"
+      titulo="Quién paga cada reparación"
       subtitulo="Responsable del costo de cada reclamo y la regla que lo decidió. Postventa puede corregirlo."
       acciones={
         <select value={pagador} onChange={(e) => setPagador(e.target.value)} aria-label="Pagador">
@@ -277,7 +277,7 @@ export function ResumenCostos() {
   };
 
   return (
-    <Pagina titulo="Resumen de costos" subtitulo="Costo de postventa por responsable, proyecto y mes (costo real, o estimado si aún no existe).">
+    <Pagina titulo="Costos" subtitulo="Costo de postventa por responsable, proyecto y mes (costo real, o estimado si aún no existe).">
       <Estado cargando={cargando} error={error} vacio={datos?.length === 0 && 'Sin datos.'}>
         <div className="kpis">
           <Kpi etiqueta="Costo total" valor={clp(r.total)} nota={`${r.n} reclamos con costo`} />

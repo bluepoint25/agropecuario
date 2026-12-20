@@ -15,7 +15,7 @@ export default function MisPropiedades() {
 
   return (
     <Pagina
-      titulo="Mis propiedades"
+      titulo="Arriendos y cuentas"
       subtitulo="Arrendatarios y estado de pago de cada vivienda. El arrendatario paga desde su propia cuenta."
       acciones={uf?.valor ? <span className="chip">UF hoy <strong>{pesos(uf.valor)}</strong></span> : null}
     >

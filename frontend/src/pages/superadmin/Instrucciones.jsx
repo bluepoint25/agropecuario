@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api/client.js';
 import { Pagina, Tarjeta } from '../../components/ui.jsx';
 
-// El superadmin escribe el prompt con el que se comporta el agente.
+// El superadmin escribe el prompt con el que se comporta el asistente.
 export default function Instrucciones() {
   const [texto, setTexto] = useState('');
   const [guardado, setGuardado] = useState(null);
@@ -30,13 +30,13 @@ export default function Instrucciones() {
 
   return (
     <Pagina
-      titulo="Instrucciones del agente"
-      subtitulo="Cómo debe comportarse el agente al clasificar reclamos y redactar respuestas. Se suma a sus reglas de seguridad, que no se pueden desactivar desde aquí."
+      titulo="Instrucciones del asistente"
+      subtitulo="Cómo debe comportarse el asistente al clasificar reclamos y redactar respuestas. Se suma a sus reglas de seguridad, que no se pueden desactivar desde aquí."
     >
       <Tarjeta>
         <form className="formulario" onSubmit={guardar}>
           <label>
-            Prompt del agente
+            Prompt del asistente
             <textarea
               rows={14}
               maxLength={8000}

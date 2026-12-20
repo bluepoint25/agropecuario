@@ -4,7 +4,7 @@ import { Estado, Kpi, Pagina, Tarjeta } from '../components/ui.jsx';
 import { pesos } from '../lib/formato.js';
 
 // KPIs según el rol: la inmobiliaria ve todo; el cliente, sus propiedades.
-// Son los mismos números que entrega la herramienta ver_kpis del agente.
+// Son los mismos números que entrega la herramienta ver_kpis del asistente.
 export default function Metricas() {
   const { datos: k, error, cargando } = useCarga(() => api.kpis(), [], 30000);
 
@@ -32,7 +32,7 @@ function Inmobiliaria({ k }) {
         <Kpi etiqueta="Reclamos abiertos" valor={n(r.abiertos)} nota={`${n(r.urgentesAbiertos)} urgentes`} />
         <Kpi etiqueta="Resueltos sin intervención" valor={automatizacion == null ? '—' : `${automatizacion}%`} nota={`${n(d.pendientesRevision)} esperan revisión`} />
         <Kpi etiqueta="Tiempo medio de cierre" valor={k.tiempoCierreDias?.promedio == null ? '—' : `${k.tiempoCierreDias.promedio} días`} />
-        <Kpi etiqueta="Confianza media del agente" valor={d.confianzaPromedio == null ? '—' : `${Math.round(d.confianzaPromedio * 100)}%`} />
+        <Kpi etiqueta="Confianza media del asistente" valor={d.confianzaPromedio == null ? '—' : `${Math.round(d.confianzaPromedio * 100)}%`} />
       </div>
       <div className="kpis">
         <Kpi etiqueta="Visitas por confirmar" valor={n(v.propuestasPorConfirmar)} nota={`${n(v.agendadas)} agendadas`} />
@@ -57,7 +57,7 @@ function Inmobiliaria({ k }) {
       </Tarjeta>
       <Tarjeta titulo="Costos de postventa">
         <p>
-          Estimado por el agente: <strong>{pesos(d.costoEstimadoTotal)}</strong> · Real: <strong>{pesos(d.costoRealTotal)}</strong> ·
+          Estimado por el asistente: <strong>{pesos(d.costoEstimadoTotal)}</strong> · Real: <strong>{pesos(d.costoRealTotal)}</strong> ·
           Alertas críticas: <strong>{n(k.alertasCriticas?.total)}</strong>
         </p>
       </Tarjeta>

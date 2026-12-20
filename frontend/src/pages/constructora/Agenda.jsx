@@ -7,7 +7,7 @@ export default function Agenda() {
   const ordenadas = [...(datos || [])].sort((a, b) => (a.fechaVisita || '').localeCompare(b.fechaVisita || ''));
 
   return (
-    <Pagina titulo="Agenda de visitas">
+    <Pagina titulo="Órdenes con fecha">
       <Estado cargando={cargando} error={error} vacio={ordenadas.length === 0 && 'No hay visitas agendadas.'}>
         <ul className="calendario">
           {ordenadas.map((o) => (

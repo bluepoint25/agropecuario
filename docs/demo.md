@@ -3,7 +3,7 @@
 **Antes de empezar:** abre https://garantia-viva.vercel.app/entrar y pulsa **Reiniciar datos de demostración**. Ten tres pestañas: **Cliente (Matías Fuentes)**, **Trabajador (Carla Rojas)** y **Arrendatario (Diego Soto)**. Si configuraste Twilio, ten a mano el celular del cliente de la demo.
 
 ## 0:00 – 0:20 · El problema
-"Una inmobiliaria responde por cada vivienda hasta 10 años. Cada reclamo es un correo, una visita y una discusión sobre si la garantía cubre y quién paga. Garantía Viva es un agente que hace ese trabajo, conecta a la inmobiliaria, la constructora, el propietario y el arrendatario, y deja a postventa solo las decisiones que importan."
+"Una inmobiliaria responde por cada vivienda hasta 10 años. Cada reclamo es un correo, una visita y una discusión sobre si la garantía cubre y quién paga. PostLlave es un agente que hace ese trabajo, conecta a la inmobiliaria, la constructora, el propietario y el arrendatario, y deja a postventa solo las decisiones que importan."
 
 ## 0:20 – 1:00 · Una urgencia en domingo (pestaña Cliente)
 1. En el panel del agente escribe: *"Se rompió la llave del lavaplatos y sale mucha agua"*.

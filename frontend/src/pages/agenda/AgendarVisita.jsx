@@ -74,7 +74,7 @@ export default function AgendarVisita() {
   const historial = (visitas.datos || []).filter((v) => ['realizada', 'cancelada'].includes(v.estado));
 
   return (
-    <Pagina titulo="Agendar visita" subtitulo={bloques.datos?.horario || 'Lunes a viernes, visitas de 1 hora.'}>
+    <Pagina titulo="Pedir una visita" subtitulo={bloques.datos?.horario || 'Lunes a viernes, visitas de 1 hora.'}>
       {mensaje && <p className="ok-texto" role="status">{mensaje}</p>}
 
       {proximas.length > 0 && (
@@ -104,7 +104,7 @@ export default function AgendarVisita() {
         </Tarjeta>
       )}
 
-      <Tarjeta titulo="Bloques disponibles">
+      <Tarjeta titulo="Horas disponibles">
         <Estado cargando={bloques.cargando} error={bloques.error} vacio={porDia.length === 0 && 'No hay bloques libres en los próximos días hábiles.'}>
           <div className="agenda-grilla" role="grid" aria-label="Bloques libres por día">
             {porDia.map(([fecha, horas]) => (

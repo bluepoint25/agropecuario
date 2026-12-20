@@ -4,6 +4,8 @@ import { useAuth, USUARIOS_DEMO } from '../auth/AuthProvider.jsx';
 import { ROLES } from '../config.js';
 import { reiniciarMock } from '../api/mock.js';
 
+const ORDEN = ['cliente', 'trabajador', 'arrendatario', 'maestro', 'admin', 'superadmin'];
+
 // Login real (correo + contraseña) y, para el jurado, accesos de demostración por rol.
 export default function Login() {
   const { entrar, entrarConClave, registrar, reiniciar } = useAuth();
@@ -32,9 +34,10 @@ export default function Login() {
   return (
     <div className="login">
       <div className="login-caja">
-        <Link className="volver" to="/">← Volver a la portada</Link>
-        <h1>{registro ? 'Crear cuenta de cliente' : 'Entrar a Garantía Viva'}</h1>
-        <p className="sutil">Postventa, agenda de maestros y arriendos para inmobiliarias y propietarios.</p>
+        <Link className="volver" to="/">Volver a la portada</Link>
+        <img className="login-logo" src="/llavi-cara.png" alt="" width="72" height="72" />
+        <h1>{registro ? 'Crea tu cuenta de propietario' : 'Entra a PostLlave'}</h1>
+        <p className="sutil">Reporta problemas de tu casa, sigue tus visitas y tus arriendos.</p>
 
         {entrarConClave && (
           <form className="formulario login-form" onSubmit={enviar}>
@@ -57,12 +60,12 @@ export default function Login() {
         )}
         {fallo && <p className="error">{fallo}</p>}
 
-        <div className="login-separador"><span>o prueba la demostración con un rol</span></div>
+        <div className="login-separador"><span>o prueba la demostración: elige quién eres</span></div>
         <div className="login-roles">
-          {USUARIOS_DEMO.map((u) => (
+          {[...USUARIOS_DEMO].sort((a, b) => ORDEN.indexOf(a.rol) - ORDEN.indexOf(b.rol)).map((u) => (
             <button key={u.id} className="boton secundario" disabled={ocupado} onClick={() => intentar(() => entrar(u))}>
               <strong>{ROLES[u.rol].etiqueta}</strong>
-              <span className="sutil">{u.nombre}</span>
+              <span className="sutil">{ROLES[u.rol].descripcion}</span>
             </button>
           ))}
         </div>
@@ -77,7 +80,7 @@ export default function Login() {
             })
           }
         >
-          Reiniciar datos de demostración
+          Volver a dejar la demostración como al inicio
         </button>
       </div>
     </div>

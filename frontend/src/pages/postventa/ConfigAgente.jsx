@@ -18,7 +18,7 @@ export default function ConfigAgente() {
     setForm({ ...form, plazosGarantiaAnios: { ...form.plazosGarantiaAnios, [tipo]: Number(e.target.value) } });
 
   return (
-    <Pagina titulo="Configuración del agente" subtitulo="Hasta dónde decide solo. Estas reglas se aplican en código, no las decide el modelo.">
+    <Pagina titulo="Reglas de aprobación" subtitulo="Hasta dónde decide solo el asistente. Estas reglas son fijas: el asistente no se las puede saltar.">
       <Estado cargando={cargando} error={error}>
         {form && (
           <form
@@ -30,7 +30,7 @@ export default function ConfigAgente() {
               setTimeout(() => setGuardado(false), 2000);
             }}
           >
-            <Tarjeta titulo="Cuándo pide aprobación humana">
+            <Tarjeta titulo="Cuándo le pide aprobación a una persona">
               <p className="sutil">Siempre: fallas de estructura y garantías rechazadas. Además:</p>
               <label>
                 Confianza mínima para actuar solo (0 a 1)

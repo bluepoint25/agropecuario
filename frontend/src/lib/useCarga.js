@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 // Carga datos de la API con estado de carga/error y una función para recargar.
-// `cadaMs` refresca solo (útil para ver aparecer la decisión del agente).
+// `cadaMs` refresca solo (útil para ver aparecer la decisión del asistente).
 export function useCarga(fn, deps = [], cadaMs = 0) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);

@@ -24,7 +24,7 @@ export default function Cobranza() {
   const lista = datos || [];
   return (
     <Pagina
-      titulo="Cobranza de arriendos"
+      titulo="Arriendos y cobros"
       subtitulo="Los recordatorios salen solos 3 días antes del vencimiento y cuando un cobro se atrasa (correo y WhatsApp al arrendatario)."
       acciones={
         <>

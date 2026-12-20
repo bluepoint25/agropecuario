@@ -12,7 +12,7 @@ export default function Panel() {
   }, [], 5000);
 
   return (
-    <Pagina titulo="Panel de postventa" subtitulo="Lo que el agente resolvió solo y lo que espera tu decisión.">
+    <Pagina titulo="Inicio" subtitulo="Lo que el asistente resolvió solo y lo que necesita que tú decidas.">
       <Estado cargando={cargando} error={error}>
         {datos && <Contenido {...datos} />}
       </Estado>
@@ -31,9 +31,9 @@ function Contenido({ solicitudes, decisiones, ordenes, alertas }) {
     <>
       <div className="kpis">
         <Kpi etiqueta="Solicitudes abiertas" valor={abiertas} />
-        <Kpi etiqueta="Esperan tu aprobación" valor={pendientes.length} />
+        <Kpi etiqueta="Esperan tu decisión" valor={pendientes.length} />
         <Kpi etiqueta="Resueltas sin intervención" valor={automaticas} nota={`de ${resueltas} decisiones`} />
-        <Kpi etiqueta="Correcciones al agente" valor={corregidas} nota="quedan como ejemplos" />
+        <Kpi etiqueta="Correcciones que le hiciste" valor={corregidas} nota="quedan como ejemplos" />
         <Kpi etiqueta="Órdenes en curso" valor={ordenes.filter((o) => o.estado !== 'cerrada').length} />
       </div>
 
@@ -51,7 +51,7 @@ function Contenido({ solicitudes, decisiones, ordenes, alertas }) {
               ))}
             </ul>
           )}
-          <Link className="boton" to="/bandeja">Ir a la bandeja</Link>
+          <Link className="boton" to="/bandeja">Revisar casos</Link>
         </Tarjeta>
 
         <Tarjeta titulo="Alertas preventivas">
@@ -62,7 +62,7 @@ function Contenido({ solicitudes, decisiones, ordenes, alertas }) {
               </li>
             ))}
           </ul>
-          <Link className="boton secundario" to="/mantenimiento">Ver mantenimiento predictivo</Link>
+          <Link className="boton secundario" to="/mantenimiento">Ver todas las alertas</Link>
         </Tarjeta>
       </div>
     </>

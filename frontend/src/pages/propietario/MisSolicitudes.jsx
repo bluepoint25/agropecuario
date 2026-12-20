@@ -7,8 +7,8 @@ import {
 // Texto para el propietario según el estado de su solicitud
 const EXPLICACION = {
   recibida: 'Recibimos tu solicitud.',
-  en_analisis: 'El agente está revisando tu garantía y el manual…',
-  pendiente_aprobacion: 'El equipo de postventa está revisando la propuesta del agente.',
+  en_analisis: 'El asistente está revisando tu garantía y el manual…',
+  pendiente_aprobacion: 'El equipo de postventa está revisando la propuesta del asistente.',
   asignada: 'Ya hay un responsable asignado. Te confirmarán la fecha de visita.',
   agendada: 'Visita agendada.',
   cerrada: 'Trabajo terminado.',

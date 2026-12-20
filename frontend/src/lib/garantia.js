@@ -1,6 +1,6 @@
 // Plazos de garantía desde la recepción definitiva. Los mismos valores usa el
 // agente (agent/lib/agro/reglas.rb). Estructura queda en 10 años por confirmar
-// contra la LGUC art. 18; se cambia en Configuración del agente.
+// contra la LGUC art. 18; se cambia en Configuración del asistente.
 export const PLAZOS_DEFAULT = { terminacion: 3, instalacion: 5, estructura: 10 };
 
 export function sumarAnios(fechaIso, anios) {
