@@ -271,3 +271,17 @@ test('el chat demo consulta solo visitas de su cuenta y no inventa visitas para 
   entrar('arrendatario');
   assert.doesNotMatch((await post('/agente/chat', { mensajes })).texto, /Luis Araya|caño/);
 });
+
+test('la consulta de visitas urgentes no incluye visitas normales', async () => {
+  entrar('trabajador');
+  const mensajes = [{ rol: 'usuario', texto: '¿Qué visitas urgentes hay?' }];
+  const sinUrgentes = await post('/agente/chat', { mensajes });
+  assert.match(sinUrgentes.texto, /Sin visitas urgentes/);
+  assert.doesNotMatch(sinUrgentes.texto, /caño|Luis Araya/);
+  const db = JSON.parse(localStorage.getItem('agro.mock.v2'));
+  db.visitas.find((v) => v.id === 'vis-demo-cano').urgente = true;
+  localStorage.setItem('agro.mock.v2', JSON.stringify(db));
+  const conUrgente = await post('/agente/chat', { mensajes });
+  assert.match(conUrgente.texto, /caño/);
+  assert.doesNotMatch(conUrgente.texto, /ventana/);
+});

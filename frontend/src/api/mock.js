@@ -556,11 +556,14 @@ export async function mockFetch(method, path, body) {
   if (ruta === '/agente/chat' && method === 'POST') {
     const pregunta = body?.mensajes?.at(-1)?.texto || '';
     if (/visita|maestro|cu[aá]ndo|viene/i.test(pregunta)) {
+      const soloUrgentes = /urgent|urgencia/i.test(pregunta);
       const visitas = rutaAgenda(db, u, 'GET', '/visitas', {}, undefined, guardar)
-        .filter((v) => ['propuesta', 'agendada'].includes(v.estado) && new Date(`${v.fecha}T${v.hora}`) > new Date());
+        .filter((v) => ['propuesta', 'agendada'].includes(v.estado) && new Date(`${v.fecha}T${v.hora}`) > new Date()
+          && (!soloUrgentes || v.urgente));
       return res({ texto: visitas.length ? visitas.map((v) => `### Tu visita\n${v.maestro} tiene una visita ${v.estado === 'propuesta' ? 'propuesta' : 'agendada'} el ${diaLargo(v.fecha)} a las ${v.hora}.\n### Para qué va\n${v.descripcion || v.notas || 'Revisar el problema que reportaste.'}\n### Qué sigue\n${v.confirmacionCliente === 'confirmada' ? 'Ya confirmaste la hora.' : v.confirmacionCliente === 'rechazada' ? 'Pediste otra hora. Espera una nueva propuesta.' : 'En Mis visitas puedes escuchar la llamada de ejemplo y confirmar o pedir otra hora.'}`).join('\n\n')
         + '\n\n### Modo demostración\nEstos son datos de este navegador, no una respuesta del agente de Vercel.'
-        : '### Sin próximas visitas\nNo tienes visitas futuras en esta cuenta.\n### Qué sigue\nSi algo se rompió, usa Reportar un problema. El equipo de ayuda buscará una hora.\n### Modo demostración\nDatos de este navegador.', herramientas: ['ver_visitas'] });
+        : soloUrgentes ? '### Sin visitas urgentes\nNo hay visitas urgentes futuras visibles en esta cuenta.\n### Qué sigue\nRevisa la agenda para coordinar las demás visitas.\n### Modo demostración\nDatos de este navegador.'
+          : '### Sin próximas visitas\nNo tienes visitas futuras en esta cuenta.\n### Qué sigue\nSi algo se rompió, usa Reportar un problema. El equipo de ayuda buscará una hora.\n### Modo demostración\nDatos de este navegador.', herramientas: ['ver_visitas'] });
     }
     return res({
       texto: '### Te ayudo paso a paso\nSi algo se rompió en tu casa, abre Reportar un problema y cuéntanos qué pasó.\n### Qué sigue\nEn Mis visitas verás quién va, cuándo y podrás confirmar la hora.\n### Modo demostración\nEsta respuesta es un ejemplo local. En Vercel responde el agente conectado; aquí no se registra un problema desde el chat.',
