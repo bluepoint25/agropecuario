@@ -22,4 +22,11 @@ class AvisosTest {
         assertEquals("m***@demo.cl", Avisos.enmascarar("matias@demo.cl"));
         assertNull(Avisos.enmascarar(null));
     }
+
+    @Test
+    void lasCuentasDeDemostracionNoRecibenCorreoReal() {
+        assertEquals(true, Avisos.correoDemo("carla@demo.cl"));
+        assertEquals(false, Avisos.correoDemo("alguien@empresa.cl"));
+        assertEquals(false, Avisos.correoDemo(null));
+    }
 }

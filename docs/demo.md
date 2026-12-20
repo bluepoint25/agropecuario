@@ -25,6 +25,6 @@
 ## 2:20 – 3:00 · Finanzas y cierre (pestaña Trabajador)
 1. **Quién paga**: cada reclamo con su pagador y la regla que lo decidió. **Resumen de costos**: lo que asume la inmobiliaria y lo que puede repetir contra la constructora y los subcontratistas.
 2. **Métricas**: reclamos abiertos y urgentes, decisiones automáticas, ocupación de los maestros y cobros atrasados.
-3. Cierre: "El modelo (Gemini) clasifica y cita el manual. Las reglas de garantía, urgencia, días hábiles, quién paga y la aprobación humana están en código con 53 tests. Corre en Vercel y Supabase con datos públicos de Chile (feriados, UF y permisos de edificación)."
+3. Cierre: "El modelo (Gemini) clasifica y cita el manual. Las reglas de garantía, urgencia, días hábiles, quién paga y la aprobación humana están en código con 54 tests. Corre en Vercel y Supabase con datos públicos de Chile (feriados, UF y permisos de edificación)."
 
 **Si algo falla en vivo:** sin clave del modelo, el chat lo dice y los reclamos quedan en la bandeja para revisión manual; la urgencia y la agenda siguen funcionando porque son reglas en código. Usa el reclamo ya clasificado de la Torre A - 504 (sol-000) para mostrar una decisión completa.

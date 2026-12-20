@@ -92,7 +92,7 @@ Sin backend, `VITE_API_MODE=mock npm run dev` levanta el frontend con datos en e
 
 Tests del agente: `cd agent && docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"` (35 tests: reglas de garantía, procesador, límites de temas y urgencias, y permisos de las herramientas del chat).
 
-Tests de la API: `cd backend && docker run --rm -v "$PWD:/src" -w /src maven:3.9-eclipse-temurin-21 mvn -q test` (18 tests: urgencias, días hábiles y feriados, permisos por rol y avisos). GitHub Actions corre ambos y compila el frontend en cada PR.
+Tests de la API: `cd backend && docker run --rm -v "$PWD:/src" -w /src maven:3.9-eclipse-temurin-21 mvn -q test` (19 tests: urgencias, días hábiles y feriados, permisos por rol y avisos). GitHub Actions corre ambos y compila el frontend en cada PR.
 
 ## Variables de entorno (Vercel)
 

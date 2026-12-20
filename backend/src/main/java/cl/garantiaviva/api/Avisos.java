@@ -95,6 +95,8 @@ final class Avisos {
                 Map<?, ?> r = twilio("Messages.json", Map.of("To", to, "From", from, "Body", mensaje));
                 ref = String.valueOf(r.get("sid"));
                 estado = "enviada";
+            } else if ("email".equals(canal) && correoDemo(destino)) {
+                detalle = "Correo de una cuenta de demostración: aviso simulado";
             } else if ("email".equals(canal) && correoListo()) {
                 proveedor = "resend";
                 ref = correo(destino, asunto == null ? "Garantía Viva" : asunto, mensaje);
@@ -187,6 +189,11 @@ final class Avisos {
 
     String urlPublica() {
         return urlPublica;
+    }
+
+    /** Las cuentas de ejemplo (@demo.cl) no tienen buzón real: su correo queda simulado. */
+    static boolean correoDemo(String destino) {
+        return destino != null && destino.toLowerCase(java.util.Locale.ROOT).endsWith("@demo.cl");
     }
 
     /** Normaliza un celular chileno a E.164 (+569XXXXXXXX). */
