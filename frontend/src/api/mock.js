@@ -19,6 +19,12 @@ const masDias = (n) => {
 };
 
 function semilla() {
+  const diaVisitaDemo = new Date();
+  const diaSemana = diaVisitaDemo.getDay();
+  diaVisitaDemo.setDate(diaVisitaDemo.getDate() - (diaSemana === 1 ? 3 : diaSemana === 0 ? 2 : 1));
+  const fechaVisitaDemo = `${diaVisitaDemo.getFullYear()}-${String(diaVisitaDemo.getMonth() + 1).padStart(2, '0')}-${String(diaVisitaDemo.getDate()).padStart(2, '0')}`;
+  const descripcionVisitaDemo = 'Ventana del dormitorio no cierra bien.';
+  const diagnosticoVisitaDemo = 'Ajuste de carro y cierre de ventana de aluminio.';
   const viviendas = [
     {
       id: 'viv-504', proyectoId: 'proy-aromos', proyectoNombre: 'Edificio Los Aromos', codigo: 'Torre A - 504',
@@ -60,6 +66,11 @@ function semilla() {
       id: 'sol-003', viviendaId: 'viv-0702', viviendaCodigo: 'Casa 7', estado: 'pendiente_aprobacion',
       descripcion: 'Se soltó el guardapolvo de la cocina y hay una fisura en la pintura del pasillo.',
       fotoKey: null, disponibilidad: 'Cualquier día', creadaEn: '2026-12-17T18:40:00Z', decisionId: 'dec-003', ordenId: null,
+    },
+    {
+      id: 'sol-000', viviendaId: 'viv-504', viviendaCodigo: 'Torre A - 504', estado: 'agendada',
+      descripcion: descripcionVisitaDemo, fotoKey: null, disponibilidad: 'Tardes',
+      creadaEn: masDias(-4), decisionId: 'dec-000', ordenId: 'ord-002',
     },
   ];
 
@@ -124,6 +135,13 @@ function semilla() {
         puedeResolverSolo: true, requiereEmergencia: false,
       },
     },
+    {
+      id: 'dec-000', solicitudId: 'sol-000', estado: 'automatica', creadaEn: masDias(-4),
+      descripcionSolicitud: descripcionVisitaDemo, viviendaCodigo: 'Torre A - 504',
+      categoria: 'instalacion', cubierta: true, venceGarantia: '2029-03-01', responsable: 'constructora',
+      fechaPropuesta: fechaVisitaDemo, requiereAprobacion: false, motivosAprobacion: [],
+      motivo: diagnosticoVisitaDemo, requiereVisita: true,
+    },
   ];
 
   const ordenes = [
@@ -135,9 +153,9 @@ function semilla() {
     },
     {
       id: 'ord-002', solicitudId: 'sol-000', decisionId: 'dec-000', viviendaCodigo: 'Torre A - 504',
-      descripcion: 'Ventana del dormitorio no cierra bien.', categoria: 'instalacion',
-      diagnostico: 'Ajuste de carro y cierre de ventana de aluminio.', responsable: 'constructora',
-      estado: 'agendada', fechaPropuesta: masDias(2), fechaVisita: masDias(2), fotoUrl: null, fotoCierreKey: null, observaciones: null,
+      descripcion: descripcionVisitaDemo, categoria: 'instalacion',
+      diagnostico: diagnosticoVisitaDemo, responsable: 'constructora',
+      estado: 'agendada', fechaPropuesta: fechaVisitaDemo, fechaVisita: fechaVisitaDemo, fotoUrl: null, fotoCierreKey: null, observaciones: null,
     },
   ];
 
@@ -186,7 +204,16 @@ function semilla() {
 
   const config = { umbralConfianza: 0.7, montoMaximoSinAprobacion: 150000, diasAvisoGarantia: 30, plazosGarantiaAnios: { ...PLAZOS_DEFAULT } };
 
-  return { viviendas, solicitudes, decisiones, ordenes, alertas, lecturas, mantenciones, manual, proveedores, config, correcciones: [] };
+  const maestro = USUARIOS_DEMO.find((u) => u.rol === 'maestro');
+  const visitas = [{
+    id: 'vis-demo-002', solicitudId: 'sol-000', viviendaId: viviendas[0].id, clienteId: 'u-cliente',
+    cliente: viviendas[0].propietario, maestroId: maestro.id, maestro: maestro.nombre, especialidad: maestro.especialidad,
+    fecha: fechaVisitaDemo, hora: '15:00', estado: 'agendada', confirmacionCliente: 'confirmada',
+    direccion: viviendas[0].direccion, unidad: viviendas[0].codigo, viviendaCodigo: viviendas[0].codigo,
+    descripcion: descripcionVisitaDemo, creadaEn: masDias(-4),
+  }];
+
+  return { viviendas, solicitudes, decisiones, ordenes, visitas, alertas, lecturas, mantenciones, manual, proveedores, config, correcciones: [] };
 }
 
 function leer() {
