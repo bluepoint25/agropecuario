@@ -143,7 +143,9 @@ final class Agenda {
     // ----------------------------------------------------------------- agendar
 
     private void agendar(Context ctx) {
-        Usuario u = rol(ctx, "propietario", "inmobiliaria", "arrendatario");
+        // Las visitas las agenda postventa a partir del reclamo triado: el cliente solo indica su horario
+        // al reportar y después confirma o pide cambiar la hora. Así no se gastan visitas en consultas menores.
+        Usuario u = rol(ctx, "inmobiliaria");
         Map<String, Object> b = cuerpo(ctx);
         String maestro = texto(b, "maestroId", true);
         LocalDate fecha = LocalDate.parse(texto(b, "fecha", true));
@@ -159,7 +161,16 @@ final class Agenda {
         }
         if (!telefono.replaceAll("[^0-9]", "").matches("\\d{8,12}")) throw new Falla(400, "Teléfono inválido");
 
-        String cliente = u.es("inmobiliaria") ? texto(b, "clienteId", false) : u.id();
+        if (vivienda == null && solicitud != null) {
+            Map<String, Object> s = db.uno("select vivienda_id from solicitudes where id = ?", solicitud);
+            if (s == null) throw new Falla(404, "Reclamo no encontrado");
+            vivienda = (String) s.get("viviendaId");
+        }
+        String cliente = texto(b, "clienteId", false);
+        if (cliente == null && vivienda != null) {
+            Map<String, Object> v = db.uno("select propietario_id from viviendas where id = ?", vivienda);
+            if (v != null) cliente = (String) v.get("propietarioId");
+        }
         if (Acceso.restringido(u)) {
             List<String> mias = Acceso.viviendas(db, u);
             if (vivienda == null && !mias.isEmpty()) vivienda = mias.get(0);

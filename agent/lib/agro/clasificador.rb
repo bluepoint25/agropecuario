@@ -32,7 +32,20 @@ module Agro
         electricidad, estructura), 3 lo normal, 7 si es estético.
       - Las correcciones previas del equipo de postventa muestran cómo prefieren
         clasificar casos parecidos: síguelas cuando apliquen.
-      - El motivo es para el jefe de postventa: una o dos frases claras, en español.
+      - El motivo es para el jefe de postventa: una o dos frases claras, en español. Si es de
+        garantía, nombra cuál (terminaciones 3 años, instalaciones 5 años, estructura 10 años);
+        si no, di si es mal uso o mantención del propietario y por qué.
+      - Usa la ficha técnica de la vivienda (materiales e instalaciones según planos) para
+        distinguir una falla de construcción de un desgaste o mal uso.
+      - Triaje para ahorrar recursos de la inmobiliaria:
+        prioridad "urgente" si hay riesgo para personas o daño que avanza (agua activa, gas,
+        electricidad, estructura); "alta" si impide usar un recinto; "media" si es una falla
+        cubierta que puede esperar unos días; "baja" si es estética, consulta o mantención.
+        requiereVisita = false cuando el propietario lo puede resolver con instrucciones del
+        manual (mantención, condensación, purgar, reponer sellos) o cuando es mal uso evidente:
+        así no se envía un maestro. En respuestaCliente escribe, de usted y en lenguaje simple,
+        qué debe hacer el propietario o por qué no aplica la garantía; si requiere visita,
+        di que postventa lo contactará para agendarla.
     TXT
 
     ESQUEMA = {
@@ -40,7 +53,8 @@ module Agro
       schema: {
         type: 'object',
         additionalProperties: false,
-        required: %w[categoria responsableSugerido urgenciaDias motivo cita costoEstimado confianza],
+        required: %w[categoria responsableSugerido urgenciaDias motivo cita costoEstimado confianza
+                     prioridad requiereVisita respuestaCliente],
         properties: {
           categoria: { type: 'string', enum: Reglas::CATEGORIAS },
           responsableSugerido: { type: 'string' },
@@ -58,7 +72,10 @@ module Agro
             ]
           },
           costoEstimado: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
-          confianza: { type: 'number' }
+          confianza: { type: 'number' },
+          prioridad: { type: 'string', enum: %w[urgente alta media baja] },
+          requiereVisita: { type: 'boolean' },
+          respuestaCliente: { type: 'string' }
         }
       }
     }.freeze
@@ -117,6 +134,9 @@ module Agro
         ## Vivienda
         #{v['proyectoNombre']} · #{v['codigo']}. Recepción definitiva: #{v['fechaRecepcion']}.
         Equipos: #{(v['equipos'] || []).map { |e| "#{e['tipo']} #{e['marca']}" }.join(', ').then { |s| s.empty? ? 'sin registro' : s }}
+
+        ## Ficha técnica (planos y especificaciones)
+        #{(v['ficha'] || {}).map { |k, val| "- #{k}: #{val.is_a?(Array) ? val.join(', ') : val}" }.join("\n").then { |s| s.empty? ? 'Sin ficha registrada.' : s }}
 
         ## Garantías (calculadas)
         #{ctx[:garantias].map { |g| "- #{g['tipo']}: vence #{g['vence']} (#{g['vigente'] ? 'vigente' : 'vencida'})" }.join("\n")}

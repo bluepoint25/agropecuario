@@ -92,9 +92,9 @@ export function Responsable({ valor }) {
 
 
 export const ETIQUETA_CRITICIDAD = { urgente: 'Urgente', moderada: 'Moderada', leve: 'Leve' };
-export const ETIQUETA_PRIORIDAD = { alta: 'Alta', media: 'Media', baja: 'Baja' };
+export const ETIQUETA_PRIORIDAD = { urgente: 'Urgente', alta: 'Alta', media: 'Media', baja: 'Baja' };
 export const ORDEN_CRITICIDAD = { urgente: 0, moderada: 1, leve: 2 };
-export const ORDEN_PRIORIDAD = { alta: 0, media: 1, baja: 2 };
+export const ORDEN_PRIORIDAD = { urgente: 0, alta: 1, media: 2, baja: 3 };
 
 export function Criticidad({ valor }) {
   if (!valor) return <span className="sutil">—</span>;

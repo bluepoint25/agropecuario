@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../../api/client.js';
 import { useCarga } from '../../lib/useCarga.js';
 import { ETIQUETA_CATEGORIA } from '../../lib/garantia.js';
+import { garantiaDe } from '../../lib/formato.js';
 import {
   Categoria, Confianza, Criticidad, ETIQUETA_CRITICIDAD, ETIQUETA_PRIORIDAD,
   Estado, GuiaManual, Insignia, ORDEN_CRITICIDAD, ORDEN_PRIORIDAD, Pagina,
@@ -91,13 +92,15 @@ function TarjetaDecision({ d, alCambiar }) {
       <dl className="datos">
         <dt>Categoría</dt><dd><Categoria valor={d.categoria} /></dd>
         <dt>Garantía</dt>
-        <dd>{d.cubierta ? 'Cubierta' : 'No cubierta'}{d.venceGarantia && ` · vence ${fechaCorta(d.venceGarantia)}`}</dd>
+        <dd>{garantiaDe(d.categoria, d.cubierta)}{d.venceGarantia && ` · vence ${fechaCorta(d.venceGarantia)}`}</dd>
+        <dt>¿Va un maestro?</dt>
+        <dd>{d.requiereVisita === false ? 'No: el asistente le explicó al propietario qué hacer (visita ahorrada)' : 'Sí, postventa agenda la visita'}</dd>
         <dt>Responsable</dt><dd><Responsable valor={d.responsable} /></dd>
         <dt>Visita propuesta</dt><dd>{fechaCorta(d.fechaPropuesta)}</dd>
       </dl>
 
       <p className="motivo">{d.motivo}</p>
-      <GuiaManual guia={d.guiaManual} criticidad={d.criticidad} titulo="Guía manual entregada al cliente" />
+      <GuiaManual guia={d.guiaManual} criticidad={d.criticidad} titulo="Respuesta que recibe el propietario" />
       {d.cita && (
         <blockquote>
           “{d.cita.texto}” <span className="sutil">— {d.cita.documento}, pág. {d.cita.pagina}</span>
