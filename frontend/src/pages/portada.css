@@ -7,7 +7,7 @@
 .portada :focus-visible { outline:3px solid #8a5ad0; outline-offset:5px; }
 .portada header :focus-visible,.pl-heroe :focus-visible,.pl-cierre :focus-visible,.pl-pie :focus-visible { outline-color:var(--pl-lima); }
 .portada section[id],#contenido { scroll-margin-top:30px; }
-.pl-saltar { position:fixed; top:-100px; left:20px; padding:12px 20px; background:var(--pl-lima); color:var(--pl-fondo)!important; z-index:30; border-radius:6px; }
+.pl-saltar { position:fixed; top:-100px; left:20px; padding:12px 20px; background:var(--pl-lima); color:var(--pl-fondo)!important; z-index:80; border-radius:6px; }
 .pl-saltar:focus { top:15px; }
 .pl-barra { height:94px; max-width:1440px; margin:auto; padding:0 6%; display:flex; justify-content:space-between; align-items:center; gap:28px; position:relative; z-index:10; border-bottom:1px solid var(--pl-linea); }
 .pl-marca { display:inline-flex; flex-shrink:0; }
