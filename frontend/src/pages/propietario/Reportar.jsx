@@ -69,7 +69,9 @@ export default function Reportar() {
     setEnviando(true);
     setError(null);
     try {
-      const fotoKey = foto ? await subirFoto(foto) : null;
+      // Si la foto no se puede guardar, el reclamo igual se envía: lo importante es que llegue
+      let fotoKey = null;
+      if (foto) fotoKey = await subirFoto(foto).catch(() => null);
       const sol = await api.crearSolicitud({ viviendaId: usuario.viviendaId || undefined, descripcion, disponibilidad, fotoKey });
       // El asistente decide en segundo plano; "Mis solicitudes" se actualiza sola.
       // Si falla, la solicitud queda en la bandeja de postventa para revisión manual.

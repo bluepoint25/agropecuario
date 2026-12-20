@@ -15,9 +15,14 @@ export default function Usuarios() {
   const [mensaje, setMensaje] = useState(null);
   const [creando, setCreando] = useState(false);
   const [editando, setEditando] = useState(null);
+  const [viviendas, setViviendas] = useState([]);
 
   const cargar = () => api.usuarios().then(setLista).catch((e) => setError(e.message));
-  useEffect(() => { cargar(); }, []);
+  useEffect(() => { cargar(); api.viviendas().then(setViviendas).catch(() => {}); }, []);
+  const nombreVivienda = (id) => {
+    const v = viviendas.find((x) => x.id === id);
+    return v ? `${v.proyectoNombre} · ${v.codigo}` : null;
+  };
 
   const hacer = async (fn, ok) => {
     setMensaje(null);
@@ -39,7 +44,7 @@ export default function Usuarios() {
   return (
     <Pagina
       titulo="Personas y accesos"
-      subtitulo="Carga el correo y el teléfono reales de cada persona: ahí le llegan los avisos de visitas, reclamos y pagos."
+      subtitulo="Tú entregas los accesos: agrega a cada persona con su vivienda y le llega un correo de PostLlave para crear su contraseña."
       acciones={(
         <>
           <button
@@ -59,7 +64,10 @@ export default function Usuarios() {
         <NuevoUsuario
           opciones={opciones.filter((r) => r !== 'superadmin')}
           maestrosActivos={maestrosActivos}
-          onCrear={(datos) => hacer(() => api.crearUsuario(datos), `${datos.nombre} ya puede entrar con su correo`).then((ok) => ok && setCreando(false))}
+          viviendas={viviendas}
+          onCrear={(datos) => hacer(() => api.crearUsuario(datos), datos.clave
+            ? `${datos.nombre} ya puede entrar con su correo`
+            : `Listo. Le enviamos a ${datos.email} el correo para crear su contraseña`).then((ok) => ok && setCreando(false))}
         />
       )}
       <Tarjeta>
@@ -72,6 +80,8 @@ export default function Usuarios() {
                   <td colSpan={4}>
                     <EditarPersona
                       persona={u}
+                      viviendas={viviendas}
+                      onInvitar={() => hacer(() => api.editarUsuario(u.id, { invitar: true }), `Le reenviamos a ${u.nombre} el correo para crear su contraseña`)}
                       onCancelar={() => setEditando(null)}
                       onGuardar={(cambios) => hacer(() => api.editarUsuario(u.id, cambios), `Datos de ${cambios.nombre || u.nombre} guardados`)
                         .then((ok) => ok && setEditando(null))}
@@ -84,6 +94,11 @@ export default function Usuarios() {
                     <strong>{u.nombre}</strong>
                     <div className="sutil">{u.email}{esDemo(u.email) && ' · correo de prueba'}</div>
                     {u.especialidad && <div className="sutil">{u.especialidad}</div>}
+                    {u.rol === 'cliente' && (
+                      <div className={u.viviendaId ? 'sutil' : 'aviso-aprobacion'}>
+                        {nombreVivienda(u.viviendaId) || (u.viviendaId ? u.viviendaId : 'Sin vivienda asignada: edítalo para asignarla')}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <select
@@ -123,12 +138,24 @@ export default function Usuarios() {
 
 const esDemo = (email) => /@demo\.cl$/i.test(email || '');
 
-function EditarPersona({ persona, onGuardar, onCancelar }) {
+function SelectorVivienda({ viviendas, campo }) {
+  return (
+    <label>Vivienda que compró
+      <select {...campo('viviendaId')}>
+        <option value="">Elige la vivienda</option>
+        {viviendas.map((v) => <option key={v.id} value={v.id}>{v.proyectoNombre} · {v.codigo}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function EditarPersona({ persona, viviendas, onGuardar, onCancelar, onInvitar }) {
   const [form, setForm] = useState({
     nombre: persona.nombre || '',
     email: esDemo(persona.email) ? '' : persona.email || '',
     telefono: persona.telefono || '',
     clave: '',
+    viviendaId: persona.viviendaId || '',
   });
   const campo = (k) => ({ name: k, value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
 
@@ -140,6 +167,7 @@ function EditarPersona({ persona, onGuardar, onCancelar }) {
         const cambios = { nombre: form.nombre.trim(), telefono: form.telefono.trim() || null };
         if (form.email.trim()) cambios.email = form.email.trim();
         if (form.clave) cambios.clave = form.clave;
+        if (persona.rol === 'cliente' && form.viviendaId !== (persona.viviendaId || '')) cambios.viviendaId = form.viviendaId || null;
         onGuardar(cambios);
       }}
     >
@@ -149,9 +177,11 @@ function EditarPersona({ persona, onGuardar, onCancelar }) {
         <input type="email" autoComplete="off" placeholder={esDemo(persona.email) ? `Hoy: ${persona.email}` : 'nombre@empresa.cl'} {...campo('email')} />
       </label>
       <label>Teléfono con WhatsApp<input type="tel" autoComplete="off" placeholder="+56 9 1234 5678" {...campo('telefono')} /></label>
+      {persona.rol === 'cliente' && <SelectorVivienda viviendas={viviendas} campo={campo} />}
       <label>Contraseña nueva (déjala vacía para no cambiarla)<input type="password" autoComplete="new-password" {...campo('clave')} /></label>
       <span className="acciones">
         <button className="boton">Guardar</button>
+        <button type="button" className="boton secundario" onClick={onInvitar}>Reenviar correo de acceso</button>
         <button type="button" className="boton secundario" onClick={onCancelar}>Cancelar</button>
       </span>
     </form>
@@ -160,8 +190,8 @@ function EditarPersona({ persona, onGuardar, onCancelar }) {
 
 const ESPECIALIDADES = ['Gasfitería y sanitarios', 'Electricidad', 'Terminaciones y carpintería', 'Gas y calefacción', 'Ventanas y cerrajería'];
 
-function NuevoUsuario({ opciones, maestrosActivos, onCrear }) {
-  const [form, setForm] = useState({ nombre: '', email: '', rol: 'maestro', telefono: '', especialidad: ESPECIALIDADES[0], clave: '' });
+function NuevoUsuario({ opciones, maestrosActivos, viviendas, onCrear }) {
+  const [form, setForm] = useState({ nombre: '', email: '', rol: 'cliente', telefono: '', especialidad: ESPECIALIDADES[0], clave: '', viviendaId: '' });
   const campo = (k) => ({ name: k, value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
   const lleno = form.rol === 'maestro' && maestrosActivos >= 3;
 
@@ -171,7 +201,13 @@ function NuevoUsuario({ opciones, maestrosActivos, onCrear }) {
         className="formulario"
         onSubmit={(e) => {
           e.preventDefault();
-          onCrear({ ...form, especialidad: form.rol === 'maestro' ? form.especialidad : undefined, telefono: form.telefono || undefined });
+          onCrear({
+            ...form,
+            especialidad: form.rol === 'maestro' ? form.especialidad : undefined,
+            telefono: form.telefono || undefined,
+            viviendaId: form.rol === 'cliente' ? form.viviendaId || undefined : undefined,
+            clave: form.clave || undefined,
+          });
         }}
       >
         <label>Qué hace
@@ -190,8 +226,13 @@ function NuevoUsuario({ opciones, maestrosActivos, onCrear }) {
             </select>
           </label>
         )}
-        <label>Contraseña para entrar (mínimo 8 caracteres)<input type="password" autoComplete="new-password" {...campo('clave')} /></label>
-        <button className="boton" disabled={lleno}>Agregar persona</button>
+        {form.rol === 'cliente' && <SelectorVivienda viviendas={viviendas} campo={campo} />}
+        <p className="sutil">Le llega un correo de PostLlave con Llavi y un botón para crear su contraseña. El enlace dura 3 días.</p>
+        <details>
+          <summary className="enlace">Prefiero ponerle yo una contraseña</summary>
+          <label>Contraseña (mínimo 8 caracteres)<input type="password" autoComplete="new-password" {...campo('clave')} /></label>
+        </details>
+        <button className="boton" disabled={lleno}>Dar acceso y enviar correo</button>
       </form>
     </Tarjeta>
   );

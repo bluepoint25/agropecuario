@@ -26,7 +26,7 @@ export default function Restablecer() {
       <div className="login-caja">
         <Link className="volver" to="/entrar">Volver a entrar</Link>
         <img className="login-logo" src="/llavi-cara.png" alt="" width="72" height="72" />
-        <h1>Crea tu contraseña nueva</h1>
+        <h1>{params.get('bienvenida') ? 'Bienvenido a PostLlave: crea tu contraseña' : 'Crea tu contraseña nueva'}</h1>
         <p className="sutil">Usa al menos 8 caracteres. Después entras directo a tu cuenta.</p>
         {restablecer ? (
           <form noValidate className="formulario login-form" onSubmit={enviar}>

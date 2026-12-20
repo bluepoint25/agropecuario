@@ -344,7 +344,7 @@ public final class App {
         String agente = ctx.header("X-Agent-Token");
         if (agente != null) {
             if (!iguales(agente, agentToken)) throw new Falla(401, "Token de agente inválido");
-            ctx.attribute("u", new Usuario("agente", "Agente Garantía Viva", null, "agente", null, null));
+            ctx.attribute("u", new Usuario("agente", "Agente PostLlave", null, "agente", null, null));
             return;
         }
         String auth = ctx.header("Authorization");

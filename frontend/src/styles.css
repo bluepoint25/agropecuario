@@ -558,3 +558,6 @@ textarea { min-height: 80px; resize: vertical; }
 @keyframes aviso-entra { from { opacity: 0; transform: scale(0.96) translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .aviso { animation: aparecer 160ms ease both; } }
 .boton.boton-asistente { flex-direction: row; align-items: center; gap: 8px; }
+.sin-vivienda { display: flex; gap: 14px; align-items: flex-start; padding: 18px; border-radius: 16px; background: var(--acento-suave); }
+.sin-vivienda img { border-radius: 14px; background: var(--noche); flex: none; }
+.sin-vivienda p { margin: 4px 0 0; }
