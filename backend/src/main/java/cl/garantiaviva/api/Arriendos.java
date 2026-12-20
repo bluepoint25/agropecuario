@@ -179,8 +179,8 @@ final class Arriendos {
         });
         Map<String, Object> a = db.uno("select a.id, a.monto_uf, a.dia_pago, u.id as arrendatario_id, u.nombre from arriendos a"
                 + " join usuarios u on u.id = a.arrendatario_id where a.id = ?", arrId);
-        avisos.aUsuario((String) a.get("arrendatarioId"), List.of("whatsapp", "email"), "Bienvenido a Garantía Viva",
-                "Garantía Viva: quedó registrado como arrendatario de " + v.get("codigo") + ". Arriendo de " + montoUf
+        avisos.aUsuario((String) a.get("arrendatarioId"), List.of("whatsapp", "email"), "Bienvenido a PostLlave",
+                "Quedó registrado como arrendatario de " + v.get("codigo") + ". Arriendo de " + montoUf
                         + " UF con pago el día " + dia + " de cada mes. Puede pagar desde su cuenta.", null, null);
         ctx.status(201).json(a);
     }
@@ -329,7 +329,7 @@ final class Arriendos {
                 medio, ref, cobroId);
         if (n == 0) return;
         Map<String, Object> c = db.uno("select * from cobros_estado where id = ?", cobroId);
-        String texto = "Garantía Viva: recibimos el pago de " + nombreTipo((String) c.get("tipo")) + " de " + c.get("viviendaCodigo")
+        String texto = "Recibimos el pago de " + nombreTipo((String) c.get("tipo")) + " de " + c.get("viviendaCodigo")
                 + " por $" + String.format("%,d", ((Number) c.get("monto")).intValue()).replace(',', '.') + ". Comprobante: " + ref + ".";
         String pagador = c.get("arrendatarioId") != null ? (String) c.get("arrendatarioId") : (String) c.get("propietarioId");
         avisos.aUsuario(pagador, List.of("email"), "Comprobante de pago", texto, null, cobroId);
@@ -349,7 +349,7 @@ final class Arriendos {
             String destino = c.get("arrendatarioId") != null ? (String) c.get("arrendatarioId") : (String) c.get("propietarioId");
             if (destino == null) continue;
             boolean atrasado = "atrasado".equals(c.get("estado"));
-            String texto = "Garantía Viva: " + (atrasado ? "tiene ATRASADO" : "vence pronto") + " el pago de "
+            String texto = (atrasado ? "Tiene ATRASADO" : "Vence pronto") + " el pago de "
                     + nombreTipo((String) c.get("tipo")) + " de " + c.get("viviendaCodigo") + " por $"
                     + String.format("%,d", ((Number) c.get("monto")).intValue()).replace(',', '.') + " (vence " + c.get("vence")
                     + "). Puede pagarlo desde su cuenta.";

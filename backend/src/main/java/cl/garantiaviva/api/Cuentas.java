@@ -13,6 +13,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Date;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -98,8 +99,16 @@ final class Cuentas {
         ctx.json(sesion((String) r.get("id")));
     }
 
-    /** Registro abierto solo para clientes (propietarios). Los demás roles los crea el admin. */
+    /**
+     * PostLlave es de la inmobiliaria: nadie se crea la cuenta solo. La inmobiliaria la
+     * crea con la vivienda asignada y la persona recibe un correo para elegir su contraseña.
+     */
     private void registro(Context ctx) {
+        throw new Falla(403, "Las cuentas las entrega tu inmobiliaria. Pídele el acceso y te llegará un correo para crear tu contraseña.");
+    }
+
+    @SuppressWarnings("unused")
+    private void registroAbierto(Context ctx) {
         Map<String, Object> b = cuerpo(ctx);
         exigir(b, "nombre", "email", "clave");
         String nombre = texto(b, "nombre", true);
@@ -128,32 +137,40 @@ final class Cuentas {
     private void crear(Context ctx) {
         Usuario actor = rol(ctx, "admin", "superadmin");
         Map<String, Object> b = cuerpo(ctx);
-        exigir(b, "rol", "nombre", "email", "clave");
+        exigir(b, "rol", "nombre", "email");
         String nombre = texto(b, "nombre", true);
         String email = texto(b, "email", true).toLowerCase();
         String rolNuevo = texto(b, "rol", true);
         String telefono = texto(b, "telefono", false);
         String especialidad = texto(b, "especialidad", false);
-        String clave = texto(b, "clave", true);
+        String clave = texto(b, "clave", false);
+        String viviendaId = texto(b, "viviendaId", false);
+        if ("cliente".equals(rolNuevo)) exigir(b, "viviendaId");
+        if (viviendaId != null && db.uno("select 1 as ok from viviendas where id = ?", viviendaId) == null) {
+            throw new Falla(400, "Esa vivienda no existe", List.of("viviendaId"));
+        }
         if (!CREABLES.contains(rolNuevo)) throw new Falla(400, "Rol inválido");
         if ("admin".equals(rolNuevo) && !actor.es("superadmin")) throw new Falla(403, "Solo el superadmin crea admins");
         validarDatos(nombre, email, telefono);
-        validarClave(clave);
+        if (clave != null) validarClave(clave);
         if ("maestro".equals(rolNuevo) && db.uno("select count(*) as n from usuarios where rol = 'maestro' and activo")
                 .get("n") instanceof Number n && n.intValue() >= 3) {
             throw new Falla(409, "La inmobiliaria trabaja con 3 maestros: desactiva uno antes de crear otro");
         }
         if (db.uno("select 1 as ok from usuarios where lower(email) = ?", email) != null) throw new Falla(409, "Ese correo ya está registrado");
         String id = db.tx(() -> {
-            String nuevo = (String) db.uno("insert into usuarios (id, nombre, email, rol, telefono, especialidad)"
-                    + " values (nuevo_id('usr'), ?, ?, ?, ?, ?) returning id", nombre, email, rolNuevo, telefono, especialidad).get("id");
-            fijarClave(nuevo, clave);
+            String nuevo = (String) db.uno("insert into usuarios (id, nombre, email, rol, telefono, especialidad, vivienda_id)"
+                    + " values (nuevo_id('usr'), ?, ?, ?, ?, ?, ?) returning id", nombre, email, rolNuevo, telefono, especialidad, viviendaId).get("id");
+            if ("cliente".equals(rolNuevo)) db.ejecutar("update viviendas set propietario_id = ? where id = ?", nuevo, viviendaId);
+            if (clave != null) fijarClave(nuevo, clave);
             if ("maestro".equals(rolNuevo)) {
                 db.ejecutar("insert into disponibilidad_maestro (maestro_id, dia_semana, hora) select ?, d, h::time"
                         + " from generate_series(1, 5) d, unnest(array['09:00','11:00','13:00','15:00']) h", nuevo);
             }
             return nuevo;
         });
+        // Sin contraseña: la persona recibe la invitación y la elige ella (vence en 3 días)
+        if (clave == null && avisos != null) avisos.invitacion(id, email, nombre, emitirEnlace(id, "3 days"));
         ctx.status(201).json(db.uno(SQL_USUARIO + " where id = ?", id));
     }
 
@@ -190,7 +207,21 @@ final class Cuentas {
             if (id.equals(actor.id())) throw new Falla(400, "No puedes desactivarte");
             db.ejecutar("update usuarios set activo = ? where id = ?", a, id);
         }
+        if (admin && b.containsKey("viviendaId")) {
+            String v = texto(b, "viviendaId", false);
+            if (v != null && db.uno("select 1 as ok from viviendas where id = ?", v) == null) {
+                throw new Falla(400, "Esa vivienda no existe", List.of("viviendaId"));
+            }
+            db.ejecutar("update usuarios set vivienda_id = ? where id = ?", v, id);
+            if (v != null && "cliente".equals(db.uno("select rol from usuarios where id = ?", id).get("rol"))) {
+                db.ejecutar("update viviendas set propietario_id = ? where id = ?", id, v);
+            }
+        }
         if (b.containsKey("clave")) fijarClave(id, texto(b, "clave", true));
+        if (admin && Boolean.TRUE.equals(b.get("invitar")) && avisos != null) {
+            Map<String, Object> u = db.uno("select email, nombre from usuarios where id = ?", id);
+            avisos.invitacion(id, (String) u.get("email"), (String) u.get("nombre"), emitirEnlace(id, "3 days"));
+        }
         ctx.json(db.uno(SQL_USUARIO + " where id = ?", id));
     }
 
@@ -205,13 +236,8 @@ final class Cuentas {
         String email = texto(b, "email", true).toLowerCase();
         Map<String, Object> u = db.uno("select id, email from usuarios where lower(email) = ? and activo", email);
         if (u != null) {
-            byte[] bytes = new byte[32];
-            AZAR.nextBytes(bytes);
-            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
             String id = (String) u.get("id");
-            db.ejecutar("update recuperaciones_clave set usada = true where usuario_id = ? and not usada", id);
-            db.ejecutar("insert into recuperaciones_clave (token_hash, usuario_id, vence) values (?, ?, now() + interval '30 minutes')",
-                    hash(token), id);
+            String token = emitirEnlace(id, "30 minutes");
             if (avisos != null) avisos.enlaceRecuperacion(id, (String) u.get("email"), token);
         } else {
             Thread.sleep(300); // mismo tiempo de respuesta aproximado exista o no la cuenta
@@ -235,6 +261,17 @@ final class Cuentas {
             return null;
         });
         ctx.json(sesion(id));
+    }
+
+    /** Token de un solo uso para crear contraseña. En la base queda solo su hash. */
+    private String emitirEnlace(String usuarioId, String vigencia) {
+        byte[] bytes = new byte[32];
+        AZAR.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        db.ejecutar("update recuperaciones_clave set usada = true where usuario_id = ? and not usada", usuarioId);
+        db.ejecutar("insert into recuperaciones_clave (token_hash, usuario_id, vence) values (?, ?, now() + ?::interval)",
+                hash(token), usuarioId, vigencia);
+        return token;
     }
 
     private static String hash(String token) {

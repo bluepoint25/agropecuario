@@ -17,6 +17,17 @@ export function Pagina({ titulo, subtitulo, acciones, children }) {
 
 export function Estado({ cargando, error, vacio, children }) {
   if (cargando) return <p className="sutil">Cargando…</p>;
+  if (error && /vivienda no encontrada/i.test(error)) {
+    return (
+      <div className="sin-vivienda">
+        <img src="/llavi-cara.png" alt="" width="56" height="56" />
+        <div>
+          <strong>Tu inmobiliaria todavía no te asigna una vivienda</strong>
+          <p className="sutil">Cuando lo haga, aquí verás tu garantía, el manual y las mantenciones. Si ya recibiste tu casa, pídele que la asocie a tu correo.</p>
+        </div>
+      </div>
+    );
+  }
   if (error) return <p className="error">No se pudo cargar: {error}</p>;
   if (vacio) return <p className="sutil">{vacio}</p>;
   return children;

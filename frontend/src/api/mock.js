@@ -494,6 +494,13 @@ export async function mockFetch(method, path, body) {
   if (ruta === '/usuarios' && method === 'POST') {
     const c = cuentas();
     const email = (body.email || '').trim().toLowerCase();
+    const faltan = [['nombre', 'Nombre'], ['email', 'Correo'], ...(body.rol === 'cliente' ? [['viviendaId', 'Vivienda que compró']] : [])]
+      .filter(([k]) => !String(body[k] || '').trim());
+    if (faltan.length) {
+      const e = new Error(`${faltan.length > 1 ? 'Faltan por' : 'Falta'} completar: ${faltan.map((f) => f[1]).join(', ')}`);
+      e.campos = faltan.map((f) => f[0]);
+      throw e;
+    }
     if (listaCuentas().some((x) => x.email?.toLowerCase() === email)) throw new Error('Ese correo ya está registrado');
     const { clave, ...datos } = body;
     const nueva = { ...datos, email, id: `usr-${Date.now()}`, activo: true, conClave: Boolean(clave) };
@@ -503,7 +510,7 @@ export async function mockFetch(method, path, body) {
   }
   if (seg[0] === 'usuarios' && seg.length === 2 && method === 'PATCH') {
     const c = cuentas();
-    const { clave, ...cambios } = body;
+    const { clave, invitar, ...cambios } = body;
     if (cambios.email) {
       cambios.email = cambios.email.trim().toLowerCase();
       if (listaCuentas().some((x) => x.id !== seg[1] && x.email?.toLowerCase() === cambios.email)) throw new Error('Ese correo ya está registrado');

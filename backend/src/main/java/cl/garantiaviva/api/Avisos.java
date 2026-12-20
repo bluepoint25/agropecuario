@@ -43,7 +43,7 @@ final class Avisos {
         this.twilioDesde = env.get("TWILIO_FROM_NUMBER");
         this.twilioWhatsapp = env.getOrDefault("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886");
         this.resendKey = env.get("RESEND_API_KEY");
-        this.correoDesde = env.getOrDefault("CORREO_DESDE", "Garantía Viva <onboarding@resend.dev>");
+        this.correoDesde = env.getOrDefault("CORREO_DESDE", "PostLlave <onboarding@resend.dev>");
         this.urlPublica = env.getOrDefault("URL_PUBLICA", "https://garantia-viva.vercel.app").replaceAll("/+$", "");
     }
 
@@ -99,7 +99,7 @@ final class Avisos {
                 detalle = "Correo de una cuenta de demostración: aviso simulado";
             } else if ("email".equals(canal) && correoListo()) {
                 proveedor = "resend";
-                ref = correo(destino, asunto == null ? "PostLlave" : asunto, mensaje);
+                ref = correo(destino, asunto == null ? "PostLlave" : asunto, mensaje, null, null);
                 estado = "enviada";
             }
         } catch (Exception e) {
@@ -130,7 +130,7 @@ final class Avisos {
                 detalle = "Correo de una cuenta de demostración: aviso simulado";
             } else if (correoListo()) {
                 proveedor = "resend";
-                ref = correo(email, "Crea tu contraseña nueva de PostLlave", texto);
+                ref = correo(email, "Crea tu contraseña nueva de PostLlave", texto, "Crear mi contraseña", enlace);
                 estado = "enviada";
             }
         } catch (Exception e) {
@@ -188,8 +188,68 @@ final class Avisos {
         return r;
     }
 
-    private String correo(String para, String asunto, String texto) throws Exception {
-        Map<String, Object> cuerpo = Map.of("from", correoDesde, "to", List.of(para), "subject", asunto, "text", texto);
+    /** Invitación de la inmobiliaria: la persona elige su contraseña con el enlace (vence en 3 días). */
+    void invitacion(String usuarioId, String email, String nombre, String token) {
+        String enlace = urlPublica + "/restablecer?token=" + token + "&bienvenida=1";
+        String texto = "Hola " + nombre + ". Tu inmobiliaria te dio acceso a PostLlave, el asistente que atiende tu vivienda:"
+                + " reclamos, garantías, visitas del maestro y avisos antes de que algo falle.\n\n"
+                + "Crea tu contraseña con este enlace (vence en 3 días):\n" + enlace
+                + "\n\nDespués entras siempre con este correo: " + email;
+        String estado = "simulada";
+        String proveedor = null;
+        String ref = null;
+        String detalle = null;
+        try {
+            if (correoDemo(email)) {
+                detalle = "Correo de una cuenta de demostración: aviso simulado";
+            } else if (correoListo()) {
+                proveedor = "resend";
+                ref = correo(email, "Tu inmobiliaria te dio acceso a PostLlave", texto, "Crear mi contraseña", enlace);
+                estado = "enviada";
+            }
+        } catch (Exception e) {
+            estado = "fallida";
+            detalle = e.getMessage();
+        }
+        db.uno("insert into notificaciones (canal, destino, usuario_id, asunto, mensaje, estado, proveedor, ref_externa, detalle)"
+                + " values ('email', ?, ?, 'Bienvenida a PostLlave', 'Invitación para crear su contraseña (enlace oculto)', ?, ?, ?, ?) returning id",
+                enmascarar(email), usuarioId, estado, proveedor, ref, detalle);
+    }
+
+    private static String esc(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    /** Correo con la marca: Llavi arriba, el mensaje en una tarjeta y, si hay, un botón. */
+    String html(String asunto, String texto, String boton, String enlace) {
+        String cuerpo = esc(texto.replaceFirst("^(Garantía Viva|PostLlave|Respaldo Garantía Viva):\\s*", ""))
+                .replaceAll("(https?://\\S+)", "<a href=\"$1\" style=\"color:#9b26b6;word-break:break-all\">$1</a>")
+                .replace("\n", "<br>");
+        String accion = boton == null ? "" :
+                "<tr><td style=\"padding:8px 32px 28px\"><a href=\"" + esc(enlace) + "\" style=\"display:inline-block;padding:14px 26px;"
+                + "border-radius:12px;background:#9b26b6;background-image:linear-gradient(100deg,#9b26b6,#c6007e);color:#fff;"
+                + "font-weight:700;text-decoration:none;font-size:16px\">" + esc(boton) + "</a></td></tr>";
+        return "<!doctype html><html lang=\"es\"><body style=\"margin:0;background:#f4eefb;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#1b0f3a\">"
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4eefb;padding:24px 12px\"><tr><td align=\"center\">"
+                + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#fff;border-radius:20px;overflow:hidden\">"
+                + "<tr><td style=\"background:#2d1b5c;background-image:linear-gradient(135deg,#2d1b5c,#9b26b6 70%,#c6007e);padding:28px 32px\">"
+                + "<table role=\"presentation\" width=\"100%\"><tr><td style=\"vertical-align:middle\">"
+                + "<img src=\"" + urlPublica + "/logo-libre.png\" alt=\"PostLlave\" width=\"150\" style=\"display:block;border:0\">"
+                + "<p style=\"margin:14px 0 0;color:#fff;font-size:22px;font-weight:700;line-height:1.25\">" + esc(asunto) + "</p></td>"
+                + "<td width=\"96\" style=\"vertical-align:bottom;text-align:right\"><img src=\"" + urlPublica + "/llavi-libre.png\" alt=\"Llavi\" width=\"86\" style=\"display:block;border:0;margin-left:auto\"></td>"
+                + "</tr></table></td></tr>"
+                + "<tr><td style=\"padding:28px 32px 12px;font-size:16px;line-height:1.6\">" + cuerpo + "</td></tr>"
+                + accion
+                + "<tr><td style=\"padding:18px 32px;background:#faf7fd;border-top:1px solid #eee5f5;font-size:13px;color:#6b5f86\">"
+                + "Te escribe Llavi, el asistente de postventa de tu inmobiliaria. "
+                + "<a href=\"" + urlPublica + "\" style=\"color:#9b26b6\">Entrar a PostLlave</a></td></tr>"
+                + "</table></td></tr></table></body></html>";
+    }
+
+    private String correo(String para, String asunto, String texto, String boton, String enlace) throws Exception {
+        String desde = correoDesde.replace("Garantía Viva", "PostLlave");
+        Map<String, Object> cuerpo = Map.of("from", desde, "to", List.of(para), "subject", asunto,
+                "text", texto, "html", html(asunto, texto, boton, enlace));
         HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.resend.com/emails"))
                 .timeout(Duration.ofSeconds(15))
                 .header("Authorization", "Bearer " + resendKey)

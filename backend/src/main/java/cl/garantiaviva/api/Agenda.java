@@ -218,11 +218,11 @@ final class Agenda {
     private void avisarAgendada(Map<String, Object> v) {
         String cuando = cuando(v);
         avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Visita agendada",
-                "Garantía Viva: su visita quedó agendada para el " + cuando + " con " + v.get("maestro") + " ("
+                "Su visita quedó agendada para el " + cuando + " con " + v.get("maestro") + " ("
                         + v.get("especialidad") + "). Dirección: " + v.get("direccion") + ", " + v.get("unidad")
                         + ". Le llamaremos para confirmar.", (String) v.get("id"), null);
         avisos.aUsuario((String) v.get("maestroId"), List.of("whatsapp"), "Nueva visita",
-                "Garantía Viva: nueva visita el " + cuando + " en " + v.get("direccion") + ", " + v.get("unidad") + ".",
+                "Nueva visita el " + cuando + " en " + v.get("direccion") + ", " + v.get("unidad") + ".",
                 (String) v.get("id"), null);
     }
 
@@ -285,7 +285,7 @@ final class Agenda {
         avisarTrabajadores("Urgencia: confirma la visita propuesta",
                 texto + ". Propuesta: " + cuando(v) + " con " + v.get("maestro") + ". Entra a Agenda para confirmarla.", visitaId);
         avisos.aUsuario((String) s.get("propietarioId"), AVISO_CLIENTE, "Recibimos su urgencia",
-                "Garantía Viva: recibimos su urgencia. Propusimos la visita del " + cuando(v) + " a primera hora disponible."
+                "Recibimos su urgencia. Propusimos la visita del " + cuando(v) + " a primera hora disponible."
                         + " Postventa la confirmará y le llamaremos.", visitaId, null);
         return r;
     }
@@ -356,7 +356,7 @@ final class Agenda {
         if (!List.of("propuesta", "agendada").contains(v.get("estado"))) throw new Falla(409, "La visita ya no se puede cancelar");
         db.ejecutar("update visitas set estado = 'cancelada', cancelada_en = now() where id = ?", v.get("id"));
         avisos.aUsuario((String) v.get("maestroId"), List.of("whatsapp"), "Visita cancelada",
-                "Garantía Viva: se canceló la visita del " + cuando(v) + ". El bloque quedó libre.", (String) v.get("id"), null);
+                "Se canceló la visita del " + cuando(v) + ". El bloque quedó libre.", (String) v.get("id"), null);
         ctx.json(visita((String) v.get("id")));
     }
 
@@ -373,7 +373,7 @@ final class Agenda {
             Map<String, Object> c = db.uno("select telefono from usuarios where id = ?", v.get("clienteId"));
             telefono = c == null ? null : (String) c.get("telefono");
         }
-        String texto = "Hola, le llamamos de Garantía Viva. Tiene una visita del maestro " + v.get("maestro") + " el " + cuando(v) + ".";
+        String texto = "Hola, le llamamos de PostLlave. Tiene una visita del maestro " + v.get("maestro") + " el " + cuando(v) + ".";
         return avisos.llamarConfirmacion(v, telefono, texto);
     }
 
@@ -439,7 +439,7 @@ final class Agenda {
                     + " observaciones = coalesce(?, observaciones) where solicitud_id = ? and estado <> 'cerrada'",
                     v.get("fecha"), observaciones, v.get("solicitudId"));
         }
-        String resumen = "Respaldo Garantía Viva: la visita del " + cuando(v) + " con " + v.get("maestro") + " en "
+        String resumen = "Respaldo PostLlave: la visita del " + cuando(v) + " con " + v.get("maestro") + " en "
                 + v.get("direccion") + ", " + v.get("unidad") + " quedó REALIZADA"
                 + (v.get("descripcion") != null ? ". Solicitud resuelta: " + v.get("descripcion") : "")
                 + ". Código: " + v.get("id") + ".";
