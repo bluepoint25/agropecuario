@@ -76,7 +76,7 @@ export default function Usuarios() {
       )}
       <Tarjeta>
         <Estado cargando={!lista && !error} error={!lista && error}>
-          <table className="tabla personas">
+          <table className="tabla personas" role="table">
             <thead><tr><th>Persona</th><th>Qué hace</th><th>Teléfono</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
             <tbody>
               {(lista || []).map((u) => (editando === u.id ? (
@@ -239,7 +239,7 @@ function NuevoUsuario({ opciones, maestrosActivos, viviendas, onCrear }) {
           <summary className="enlace">Prefiero ponerle yo una contraseña</summary>
           <label>Contraseña (mínimo 8 caracteres)<input type="password" autoComplete="new-password" {...campo('clave')} /></label>
         </details>
-        <button className="boton" disabled={lleno}>Dar acceso y enviar correo</button>
+        <button className="boton" disabled={lleno}>{config.apiMode === 'mock' ? 'Dar acceso local' : 'Dar acceso y enviar correo'}</button>
       </form>
     </Tarjeta>
   );

@@ -269,6 +269,7 @@ textarea { min-height: 80px; resize: vertical; }
 /* ===== Shell: menú morado con el logo, barra de saludo, contenido y asistente ===== */
 .shell {
   display: grid;
+  width: 100%; max-width: 100%; min-width: 0;
   grid-template-columns: 248px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "nav top" "nav main";
@@ -371,7 +372,7 @@ textarea { min-height: 80px; resize: vertical; }
 .agente-entrada .boton { align-self: flex-end; }
 
 @media (max-width: 900px) {
-  .shell, .shell.con-agente { grid-template-columns: 1fr; grid-template-areas: "top" "main"; }
+  .shell, .shell.con-agente { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "main"; }
   .shell .agente-lateral { position: fixed; inset: 56px 0 0; z-index: 30; border-left: 0; }
   .shell .lateral {
     position: fixed; inset: 56px auto 0 0; width: min(300px, 86vw); z-index: 40;
@@ -592,6 +593,19 @@ textarea { min-height: 80px; resize: vertical; }
 .tabla.personas tr.apagada td { opacity: 0.55; }
 .tabla.personas .fila-edicion td { background: var(--acento-suave); }
 .editar-persona { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; align-items: end; max-width: none; padding: 8px 0; }
+@media (max-width: 700px) {
+  .tabla.personas, .tabla.personas tbody, .tabla.personas tr, .tabla.personas td {
+    display: block; width: 100%; min-width: 0;
+  }
+  .tabla.personas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabla.personas tbody { display: grid; gap: 16px; }
+  .tabla.personas tr { padding: 14px; border: 1px solid var(--linea); border-radius: 12px; }
+  .tabla.personas td { padding: 6px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .tabla.personas td:nth-child(2)::before { content: 'Qué hace'; display: block; color: var(--sutil); font-size: 0.8rem; }
+  .tabla.personas td:nth-child(3)::before { content: 'Teléfono'; display: block; color: var(--sutil); font-size: 0.8rem; }
+  .tabla.personas select { width: 100%; min-width: 0; max-width: 100%; }
+  .tabla.personas .acciones { display: flex; flex-wrap: wrap; }
+}
 
 /* Campo que la API marcó como faltante */
 [aria-invalid="true"] { border-color: var(--magenta) !important; box-shadow: 0 0 0 3px rgb(198 0 126 / 0.18) !important; }
