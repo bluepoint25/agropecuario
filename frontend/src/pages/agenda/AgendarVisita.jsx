@@ -105,7 +105,7 @@ function AgendaPorReclamo({ solicitudId }) {
       {mensaje && <p className="ok-texto" role="status">{mensaje}</p>}
 
       {proximas.length > 0 && (
-        <Tarjeta titulo={postventa ? 'Próximas visitas' : 'Mis próximas visitas'}>
+        <Tarjeta titulo="Visitas pendientes de realizar">
           <ul className="lista-visitas">
             {proximas.map((v) => (
               <li key={v.id} className={v.urgente ? 'urgente' : ''}>

@@ -29,7 +29,7 @@ export default function MiAgenda() {
   return (
     <Pagina titulo="Mis visitas" subtitulo="Visitas de 1 hora. Después de la hora agendada puedes registrar lo que hiciste y marcar la visita realizada.">
       {fallo && <p className="error" role="alert">{fallo}</p>}
-      <Tarjeta titulo="Próximas visitas">
+      <Tarjeta titulo="Visitas pendientes de realizar">
         <Estado cargando={cargando} error={error} reintentar={recargar} vacio={proximas.length === 0 && 'No tienes visitas agendadas.'}>
           <ul className="lista-visitas">
             {proximas.map((v) => (

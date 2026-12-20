@@ -774,6 +774,7 @@ public final class App {
         String estado = texto(b, "estado", false);
         if (estado != null && !ESTADOS_ORDEN.contains(estado)) throw new Falla(400, "Estado inválido");
         String fotoCierre = texto(b, "fotoCierreKey", false);
+        if ("cerrada".equals(estado) && fotoCierre == null) throw new Falla(400, "Adjunta una foto del trabajo terminado", List.of("fotoCierreKey"));
         if (fotoCierre != null && !fotoCierre.startsWith("solicitudes/")) throw new Falla(400, "fotoCierreKey inválida");
         db.tx(() -> {
             Map<String, Object> o = db.uno("select id, solicitud_id, responsable from ordenes where id = ? for update", id);

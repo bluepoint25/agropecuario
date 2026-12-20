@@ -144,7 +144,7 @@ function FormularioReclamo({ alGuardar }) {
   }
 
   return (
-    <Pagina titulo="Reportar un problema" subtitulo="Cuéntanos qué pasa. El asistente revisa tu garantía y tus planos: si se resuelve con una mantención te explica cómo; si necesita un maestro, postventa te agenda según tu horario.">
+    <Pagina titulo="Reportar un problema" subtitulo="Cuéntanos qué pasa. El asistente revisa tu garantía y el manual del propietario: si se resuelve con una mantención te explica cómo; si necesita un maestro, postventa coordina la visita según tu disponibilidad.">
       <Tarjeta>
         <form noValidate className="formulario" onSubmit={enviar}>
           <label>

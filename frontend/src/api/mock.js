@@ -2,8 +2,9 @@
 // Responde las mismas rutas que la API Java y guarda el estado en
 // localStorage. El "agente" de este archivo es una simulación con reglas
 // simples; el agente real vive en agent/ y usa Google Gemini.
-import { USUARIOS_DEMO } from './usuarios-demo.js';
+import { USUARIOS_DEMO, cuentasMock } from './usuarios-demo.js';
 import { rutaAgenda } from './mockAgenda.js';
+import { rutaNegocio } from './mockNegocio.js';
 import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
 
 const CLAVE = 'agro.mock.v2';
@@ -232,7 +233,7 @@ export function reiniciarMock() {
 
 function usuarioActual() {
   const raw = sessionStorage.getItem('agro.usuario');
-  return raw ? JSON.parse(raw) : null;
+  return raw ? cuentasMock().find((u) => u.id === JSON.parse(raw).id && u.activo !== false) : null;
 }
 
 // --- Simulación del agente (solo modo mock) ---------------------------------
@@ -264,8 +265,9 @@ function simularDecision(db, sol) {
   const frag = db.manual.find((m) => m.pagina === pagina);
 
   const desc = sol.descripcion;
-  const esEmergencia = /olor a gas|fuga de gas|humo|chispa|corto\s*circuito|tablero|incendio/i.test(desc);
-  const urgenciaDias = categoria === 'estructura' || esEmergencia || /inundaci[oó]n|ca[nñ]er[ií]a rota|agua activa/i.test(desc)
+  const riesgo = desc.replace(/\b(?:sin|no hay)\s+(?:riesgo de\s+)?(?:olor a gas|fuga de gas|humo|chispas?|corto\s*circuito|incendio|inundaci[oó]n|ca[nñ]er[ií]a rota|agua activa)\b/gi, '');
+  const esEmergencia = /olor a gas|fuga de gas|humo|chispa|corto\s*circuito|incendio/i.test(riesgo);
+  const urgenciaDias = categoria === 'estructura' || esEmergencia || /inundaci[oó]n|ca[nñ]er[ií]a rota|agua activa/i.test(riesgo)
     ? 1 : categoria === 'instalacion' ? 2 : 7;
   const criticidad = urgenciaDias === 1 ? 'urgente' : urgenciaDias <= 3 ? 'moderada' : 'leve';
   const diasRestantes = venceGarantia ? Math.ceil((new Date(venceGarantia) - new Date(hoyIso())) / 86400000) : null;
@@ -368,6 +370,7 @@ export async function mockFetch(method, path, body) {
   const [ruta, query = ''] = path.split('?');
   const q = Object.fromEntries(new URLSearchParams(query));
   const u = usuarioActual();
+  if (!u) throw Object.assign(new Error('Inicia sesión con una cuenta activa.'), { status: 401 });
   const seg = ruta.split('/').filter(Boolean);
   const res = (x) => JSON.parse(JSON.stringify(x));
 
@@ -381,6 +384,8 @@ export async function mockFetch(method, path, body) {
 
   const agenda = rutaAgenda(db, u, method, ruta, q, body, guardar);
   if (agenda !== undefined) return res(agenda);
+  const negocio = rutaNegocio(db, u, method, ruta, q, body, guardar);
+  if (negocio !== undefined) return res(negocio);
 
   if (seg[0] === 'viviendas') {
     if (seg.length === 1) return res(viviendasVisibles().filter((v) => !q.proyectoId || v.proyectoId === q.proyectoId));
@@ -498,6 +503,10 @@ export async function mockFetch(method, path, body) {
       && v.estado === 'agendada' && v.fecha === o.fechaVisita && new Date(`${v.fecha}T${v.hora}`) <= new Date());
     if (method === 'PATCH') {
       const o = db.ordenes.find((x) => x.id === seg[1]);
+      if (!o) throw Object.assign(new Error('Orden no encontrada.'), { status: 404 });
+      if (body.estado === 'cerrada' && !body.fotoCierreKey?.trim()) {
+        throw Object.assign(new Error('Adjunta una foto del trabajo terminado.'), { status: 400, campos: ['fotoCierreKey'] });
+      }
       if (body.estado === 'cerrada' && (o.estado !== 'agendada' || !visitaIniciada(o))) {
         throw Object.assign(new Error('Solo se cierran órdenes cuya visita agendada ya empezó'), { status: 409 });
       }
@@ -526,7 +535,6 @@ export async function mockFetch(method, path, body) {
     }
     return res(db.config);
   }
-  if (ruta.startsWith('/finanzas')) return res(ruta === '/finanzas' ? [] : null);
   if (ruta === '/agente/chat' && method === 'POST') {
     return res({
       texto: 'Estás en el modo demostración sin servidor: aquí el agente no conversa. '
@@ -541,12 +549,7 @@ export async function mockFetch(method, path, body) {
   }
   // Cuentas: los cambios del admin (correo, teléfono, nombre, estado) y las cuentas nuevas viven en el navegador
   const cuentas = () => JSON.parse(localStorage.getItem('agro.cuentas') || '{"editadas":{},"nuevas":[]}');
-  const listaCuentas = () => {
-    const roles = JSON.parse(localStorage.getItem('agro.roles') || '{}');
-    const c = cuentas();
-    return [...USUARIOS_DEMO.map((x) => ({ ...x, email: `${x.id.replace('u-', '')}@demo.cl` })), ...c.nuevas]
-      .map((x) => ({ ...x, ...(c.editadas[x.id] || {}), rol: roles[x.id] || x.rol }));
-  };
+  const listaCuentas = cuentasMock;
   if (ruta === '/usuarios' && method === 'GET') return res(listaCuentas());
   if (ruta === '/usuarios' && method === 'POST') {
     const c = cuentas();
@@ -563,6 +566,7 @@ export async function mockFetch(method, path, body) {
     const nueva = { ...datos, email, id: `usr-${Date.now()}`, activo: true, conClave: Boolean(clave) };
     c.nuevas.push(nueva);
     localStorage.setItem('agro.cuentas', JSON.stringify(c));
+    window.dispatchEvent(new Event('postllave:cuentas'));
     return res(nueva);
   }
   if (seg[0] === 'usuarios' && seg.length === 2 && method === 'PATCH') {
@@ -574,12 +578,14 @@ export async function mockFetch(method, path, body) {
     }
     c.editadas[seg[1]] = { ...(c.editadas[seg[1]] || {}), ...cambios };
     localStorage.setItem('agro.cuentas', JSON.stringify(c));
+    window.dispatchEvent(new Event('postllave:cuentas'));
     return res(listaCuentas().find((x) => x.id === seg[1]));
   }
   if (seg[0] === 'usuarios' && seg[2] === 'rol' && method === 'PUT') {
     const roles = JSON.parse(localStorage.getItem('agro.roles') || '{}');
     roles[seg[1]] = body.rol;
     localStorage.setItem('agro.roles', JSON.stringify(roles));
+    window.dispatchEvent(new Event('postllave:cuentas'));
     const x = USUARIOS_DEMO.find((y) => y.id === seg[1]);
     return res({ ...x, rol: body.rol });
   }

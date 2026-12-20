@@ -51,7 +51,7 @@ export default function AgendaMaestros() {
     >
       {propuestas.length > 0 && (
         <Tarjeta titulo={`Urgencias por confirmar (${propuestas.length})`} className="alerta-critica">
-          <p className="sutil">El asistente propuso el primer bloque libre. Confirma, reasigna o cancela: tú decides.</p>
+          <p className="sutil">Hay bloques propuestos para reclamos urgentes. Confirma, reasigna o cancela: tú decides.</p>
         </Tarjeta>
       )}
       {avisos.datos && (
@@ -64,7 +64,7 @@ export default function AgendaMaestros() {
       {solicitudId && <p>Reclamo <span className="mono">{solicitudId}</span> · <Link to="/agenda">Ver todas las visitas</Link></p>}
 
       <div className="filtros">
-        {[['activas', 'Próximas'], ['historial', 'Historial'], ['todas', 'Todas']].map(([k, t]) => (
+        {[['activas', 'Pendientes de realizar'], ['historial', 'Historial'], ['todas', 'Todas']].map(([k, t]) => (
           <button key={k} className={`boton chico ${filtro === k ? '' : 'secundario'}`} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t}</button>
         ))}
       </div>

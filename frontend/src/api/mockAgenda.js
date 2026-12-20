@@ -1,7 +1,7 @@
 import { HORAS } from '../lib/formato.js';
-import { USUARIOS_DEMO } from './usuarios-demo.js';
+import { cuentasMock } from './usuarios-demo.js';
 
-const MAESTROS = USUARIOS_DEMO.filter((u) => u.rol === 'maestro');
+const maestros = () => cuentasMock().filter((u) => u.rol === 'maestro' && u.activo !== false);
 const ACTIVAS = ['propuesta', 'agendada'];
 const DIAS = [1, 2, 3, 4, 5];
 const DISPONIBILIDAD = DIAS.flatMap((diaSemana) => HORAS.map((hora) => ({ diaSemana, hora })));
@@ -26,7 +26,7 @@ function bloquesLibres(db, { dias, maestroId, desde }, excluirId = null) {
     const fecha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     for (const hora of HORAS) {
       if (new Date(`${fecha}T${hora}`) < ahora) continue;
-      for (const m of MAESTROS) {
+      for (const m of maestros()) {
         if (maestroId && m.id !== maestroId) continue;
         if (!(db.disponibilidad?.[m.id] ?? DISPONIBILIDAD).some((b) => b.diaSemana === diaSemana && b.hora === hora)) continue;
         if (db.visitas.some((v) => v.id !== excluirId && v.maestroId === m.id && v.fecha === fecha && v.hora === hora && ACTIVAS.includes(v.estado))) continue;
@@ -73,10 +73,10 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   if (ruta === '/agenda/bloques' && method === 'GET') return { bloques: bloquesLibres(db, q) };
   if (ruta === '/avisos/estado' && method === 'GET') return { llamada: 'simulada', whatsapp: 'simulado', email: 'simulado' };
   if (ruta === '/notificaciones' && method === 'GET') return [];
-  if (ruta === '/maestros' && method === 'GET') return MAESTROS;
+  if (ruta === '/maestros' && method === 'GET') return maestros();
   if (area === 'maestros' && accion === 'disponibilidad') {
     if (!postventa && u?.id !== id) fallo(403, 'No puedes cambiar la disponibilidad de otro maestro.');
-    if (!MAESTROS.some((m) => m.id === id)) fallo(404, 'Maestro no encontrado.');
+    if (!maestros().some((m) => m.id === id)) fallo(404, 'Maestro no encontrado.');
     db.disponibilidad ??= {};
     if (method === 'PUT') {
       db.disponibilidad[id] = body.bloques.filter((b) => DIAS.includes(b.diaSemana) && HORAS.includes(b.hora));
@@ -97,7 +97,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
     if (solicitudId && !solicitud) fallo(404, 'Reclamo no encontrado.');
     const viviendaId = solicitud?.viviendaId || body.viviendaId;
     const vivienda = db.viviendas.find((v) => v.id === viviendaId);
-    const propietario = USUARIOS_DEMO.find((x) => x.rol === 'cliente' && x.viviendaId === viviendaId);
+    const propietario = cuentasMock().find((x) => x.rol === 'cliente' && x.viviendaId === viviendaId && x.activo !== false);
     const decision = db.decisiones.find((d) => d.id === solicitud?.decisionId);
     const v = {
       ...elegirBloque(), id: crypto.randomUUID(), direccion, unidad, telefono, notas, solicitudId, viviendaId,
