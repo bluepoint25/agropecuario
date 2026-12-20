@@ -26,7 +26,7 @@ export default function Portada() {
   const [ejemplo, setEjemplo] = useState(0);
   const actual = EJEMPLOS[ejemplo];
   return (
-    <div className="portada">
+    <div className="portada" id="pl-inicio">
       <a className="pl-saltar" href="#contenido">Saltar al contenido</a>
       <header className="pl-barra">
         <Link className="pl-marca" to="/" aria-label="PostLlave, inicio"><img src="/logo-libre.png" alt="PostLlave" width="576" height="223" /></Link>
@@ -81,7 +81,7 @@ export default function Portada() {
         </section>
         <section className="pl-cierre" aria-labelledby="pl-cierre-titulo"><span className="pl-cierre-estrella" aria-hidden="true">✦</span><span className="pl-ceja">LA LLAVE FUE SOLO EL COMIENZO</span><h2 id="pl-cierre-titulo">Qué bueno<br />estar <em>en casa.</em></h2><p>Tu vivienda, tus solicitudes y las personas que te ayudan.<br />Todo empieza en PostLlave.</p><Link className="pl-boton pl-lima" to="/entrar">Entrar a PostLlave <Flecha /></Link><span className="pl-cierre-nota">Usa la cuenta que te entregó tu inmobiliaria.</span></section>
       </main>
-      <footer className="pl-pie"><div><Link className="pl-marca" to="/" aria-label="PostLlave, inicio"><img src="/logo-libre.png" alt="PostLlave" width="576" height="223" loading="lazy" /></Link><p>Después de la llave, seguimos contigo.</p></div><nav className="pl-pie-enlaces" aria-label="Navegación al pie"><a href="#conoce-a-llavi">Conoce a Llavi</a><a href="#como-funciona">Cómo funciona</a><Link to="/entrar">Entrar a mi cuenta <span aria-hidden="true">↗</span></Link></nav><div className="pl-pie-base"><span>Equipo Agropecuario · Hackathon CChC 2026</span><span>Agentes para la cadena de valor</span></div></footer>
+      <footer className="pl-pie"><div><a className="pl-marca" href="#pl-inicio" aria-label="PostLlave, inicio"><img src="/logo-libre.png" alt="PostLlave" width="576" height="223" loading="lazy" /></a><p>Después de la llave, seguimos contigo.</p></div><nav className="pl-pie-enlaces" aria-label="Navegación al pie"><a href="#conoce-a-llavi">Conoce a Llavi</a><a href="#como-funciona">Cómo funciona</a><Link to="/entrar">Entrar a mi cuenta <span aria-hidden="true">↗</span></Link></nav><div className="pl-pie-base"><span>Equipo Agropecuario · Hackathon CChC 2026</span><span>Agentes para la cadena de valor</span></div></footer>
     </div>
   );
 }
