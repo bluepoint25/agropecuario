@@ -6,11 +6,15 @@ revoke all on function reiniciar_demo_sin_asignaciones() from public, anon, auth
 create or replace function reiniciar_demo() returns void
 language plpgsql security definer set search_path = public as $$
 begin
+  -- Incluye cuentas invitadas que todavía no eligieron contraseña.
+  create temp table _cuentas_personalizadas on commit drop as select * from usuarios where id not like 'u-%';
   create temp table _viviendas_guardadas on commit drop as select * from viviendas;
   create temp table _asignaciones_vivienda on commit drop as
     select id, propietario_id, propietario, ficha->>'fechaInscripcion' as inscripcion from viviendas;
 
   perform reiniciar_demo_sin_asignaciones();
+
+  insert into usuarios select * from _cuentas_personalizadas on conflict do nothing;
 
   insert into viviendas select v.* from _viviendas_guardadas v
     where v.propietario_id is null or exists (select 1 from usuarios u where u.id = v.propietario_id)

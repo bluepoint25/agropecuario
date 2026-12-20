@@ -34,11 +34,11 @@ export default function TamanoTexto() {
           <button type="button" className="boton secundario" aria-pressed={tema === 'oscuro'} onClick={() => setTema('oscuro')}>Oscuro</button>
         </div>
         <div className="tamano-texto" role="group" aria-label="Tamaño del texto">
-      <span>Tamaño del texto</span>
-      <button type="button" aria-label="Achicar texto" disabled={indice === 0} onClick={() => setTamano(TAMANOS[indice - 1])}>A−</button>
-      <output aria-live="polite" aria-label="Tamaño actual del texto">{tamano}%</output>
-      <button type="button" aria-label="Agrandar texto" disabled={indice === TAMANOS.length - 1} onClick={() => setTamano(TAMANOS[indice + 1])}>A+</button>
-      <button type="button" className="texto-restablecer" disabled={tamano === 100} onClick={() => setTamano(100)}>Restablecer</button>
+          <span>Tamaño del texto</span>
+          <button type="button" aria-label="Achicar texto" disabled={indice === 0} onClick={() => setTamano(TAMANOS[indice - 1])}>A−</button>
+          <output aria-live="polite" aria-label="Tamaño actual del texto">{tamano}%</output>
+          <button type="button" aria-label="Agrandar texto" disabled={indice === TAMANOS.length - 1} onClick={() => setTamano(TAMANOS[indice + 1])}>A+</button>
+          <button type="button" className="texto-restablecer" disabled={tamano === 100} onClick={() => setTamano(100)}>Restablecer</button>
         </div>
       </div>
     </details>
