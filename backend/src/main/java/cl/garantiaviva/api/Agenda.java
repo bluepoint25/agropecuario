@@ -43,7 +43,9 @@ final class Agenda {
     void registrar(Javalin app) {
         app.get("/api/maestros", ctx -> {
             rol(ctx, "propietario", "inmobiliaria", "admin", "maestro");
-            ctx.json(db.lista("select id, nombre, especialidad from usuarios where rol = 'maestro' and activo order by id"));
+            ctx.json(db.lista("select m.id, m.nombre, m.especialidad, (select count(*) from visitas v where v.maestro_id = m.id"
+                    + " and v.estado in ('propuesta','agendada') and v.fecha >= current_date) as proximas"
+                    + " from usuarios m where m.rol = 'maestro' and m.activo order by m.nombre"));
         });
         app.get("/api/maestros/{id}/disponibilidad", ctx -> {
             String id = maestroEditable(ctx);
@@ -72,6 +74,13 @@ final class Agenda {
         app.post("/api/visitas/{id}/realizada", this::realizada);
         app.post("/api/visitas/{id}/cancelar", this::cancelar);
         app.post("/api/visitas/{id}/llamar", this::llamar);
+        app.post("/api/visitas/{id}/cierre", this::cierre);
+        app.get("/api/agenda/recomendacion", ctx -> {
+            rol(ctx, "inmobiliaria");
+            String sid = ctx.queryParam("solicitudId");
+            if (sid == null || sid.isBlank()) throw new Falla(400, "Falta solicitudId");
+            ctx.json(recomendar(sid));
+        });
         app.post("/api/visitas/{id}/respuesta", ctx -> {
             Map<String, Object> v = visitaVisible(ctx, ctx.pathParam("id"));
             String digito = texto(cuerpo(ctx), "digito", true);
@@ -102,7 +111,8 @@ final class Agenda {
     static final String SQL_VISITA = "select v.id, v.solicitud_id, v.vivienda_id, vi.codigo as vivienda_codigo, v.maestro_id,"
             + " m.nombre as maestro, m.especialidad, v.cliente_id, c.nombre as cliente, to_char(v.fecha, 'YYYY-MM-DD') as fecha,"
             + " to_char(v.hora, 'HH24:MI') as hora, v.estado, v.urgente, v.direccion, v.unidad, v.telefono, v.notas,"
-            + " v.confirmacion_cliente, v.creada_por, v.confirmada_por, v.creada_en, v.realizada_en, s.descripcion, s.motivo_urgencia"
+            + " v.confirmacion_cliente, v.creada_por, v.confirmada_por, v.creada_en, v.realizada_en, s.descripcion, s.motivo_urgencia,"
+            + " v.vence_confirmacion, v.resultado, v.evidencia, v.firma_key, v.informe"
             + " from visitas v join usuarios m on m.id = v.maestro_id left join usuarios c on c.id = v.cliente_id"
             + " left join viviendas vi on vi.id = v.vivienda_id left join solicitudes s on s.id = v.solicitud_id";
 
@@ -182,13 +192,16 @@ final class Agenda {
         }
         validarBloque(maestro, fecha, hora);
 
-        String id = insertarVisita(solicitud, vivienda, maestro, cliente, fecha, hora, "agendada", false, direccion, unidad,
+        boolean urgente = solicitud != null && db.uno("select 1 as ok from solicitudes s left join decisiones d on d.id = s.decision_id"
+                + " where s.id = ? and (s.urgente or d.prioridad = 'urgente')", solicitud) != null;
+        String id = insertarVisita(solicitud, vivienda, maestro, cliente, fecha, hora, "propuesta", urgente, direccion, unidad,
                 telefono, notas, u.id());
+        fijarPlazo(id, urgente);
         if (solicitud != null) {
-            db.ejecutar("update solicitudes set estado = 'agendada' where id = ? and estado not in ('cerrada','rechazada')", solicitud);
+            db.ejecutar("update solicitudes set revisada_en = coalesce(revisada_en, now()) where id = ?", solicitud);
         }
         Map<String, Object> v = visita(id);
-        avisarAgendada(v);
+        avisarPropuesta(v);
         ctx.status(201).json(v);
     }
 
@@ -224,6 +237,76 @@ final class Agenda {
             if (String.valueOf(e.getMessage()).contains("visitas_bloque_ocupado")) throw new Falla(409, "Ese bloque ya está ocupado");
             throw e;
         }
+    }
+
+    /** El cliente tiene 24 h para aceptar (2 h si es urgente); si no, el cupo se libera. */
+    static final int PLAZO_HORAS = 24, PLAZO_URGENTE_HORAS = 2;
+
+    private void fijarPlazo(String visitaId, boolean urgente) {
+        db.ejecutar("update visitas set vence_confirmacion = now() + make_interval(hours => ?) where id = ?",
+                urgente ? PLAZO_URGENTE_HORAS : PLAZO_HORAS, visitaId);
+    }
+
+    private void avisarPropuesta(Map<String, Object> v) {
+        boolean urgente = Boolean.TRUE.equals(v.get("urgente"));
+        avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Le proponemos una visita",
+                "Postventa le propone la visita del " + cuando(v) + " con " + v.get("maestro") + " (" + v.get("especialidad")
+                        + "). Acéptela en PostLlave (Mis visitas) dentro de " + (urgente ? PLAZO_URGENTE_HORAS : PLAZO_HORAS)
+                        + " horas; si no, liberamos el cupo y le ofrecemos la siguiente hora disponible.", (String) v.get("id"), null);
+        avisos.aUsuario((String) v.get("maestroId"), List.of("whatsapp"), "Visita propuesta",
+                "Visita propuesta el " + cuando(v) + " en " + v.get("direccion") + ", " + v.get("unidad")
+                        + ". Queda firme cuando el cliente la acepte.", (String) v.get("id"), null);
+    }
+
+    /** Maestro recomendado para un reclamo: la especialidad que calza y su hora libre más próxima. */
+    Map<String, Object> recomendar(String solicitudId) {
+        Map<String, Object> s = db.uno("select s.descripcion, d.categoria from solicitudes s left join decisiones d on d.id = s.decision_id"
+                + " where s.id = ?", solicitudId);
+        if (s == null) throw new Falla(404, "Reclamo no encontrado");
+        String clave = Urgencia.especialidad((String) s.get("descripcion"));
+        if ("estructura".equals(s.get("categoria"))) clave = "terminac";
+        List<String> preferidos = new ArrayList<>();
+        for (Map<String, Object> m : db.lista("select id from usuarios where rol = 'maestro' and activo and especialidad ilike ?",
+                "%" + clave + "%")) {
+            preferidos.add((String) m.get("id"));
+        }
+        LocalDateTime desde = Calendario.ahora().plusHours(1);
+        for (String p : preferidos) {
+            List<Map<String, Object>> libres = cal.bloquesLibres(p, desde, 10);
+            if (!libres.isEmpty()) {
+                Map<String, Object> r = new LinkedHashMap<>(libres.get(0));
+                r.put("motivo", "Especialidad que calza con el reclamo y su hora libre más próxima.");
+                return r;
+            }
+        }
+        Map<String, Object> b = cal.primerBloque(desde, preferidos);
+        if (b == null) throw new Falla(409, "No quedan bloques libres en los próximos días");
+        Map<String, Object> r = new LinkedHashMap<>(b);
+        r.put("motivo", "Primer maestro con hora libre.");
+        return r;
+    }
+
+    /** Ventana de visita posible que el agente le muestra al cliente al reportar (postventa la confirma). */
+    Map<String, Object> ventanaPropuesta(String descripcion) {
+        String clave = Urgencia.especialidad(descripcion);
+        List<String> preferidos = new ArrayList<>();
+        for (Map<String, Object> m : db.lista("select id from usuarios where rol = 'maestro' and activo and especialidad ilike ?",
+                "%" + clave + "%")) {
+            preferidos.add((String) m.get("id"));
+        }
+        LocalDateTime desde = Calendario.ahora().plusHours(20);
+        List<Map<String, Object>> libres = preferidos.isEmpty() ? cal.bloquesLibres(null, desde, 5)
+                : cal.bloquesLibres(preferidos.get(0), desde, 5);
+        if (libres.isEmpty()) return null;
+        Map<String, Object> a = libres.get(0);
+        Map<String, Object> z = libres.get(Math.min(2, libres.size() - 1));
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("desde", a.get("fecha") + " " + a.get("hora"));
+        r.put("hasta", z.get("fecha") + " " + LocalTime.parse((String) z.get("hora")).plusMinutes(Calendario.DURACION_MIN));
+        r.put("maestroId", a.get("maestroId"));
+        r.put("maestro", a.get("maestro"));
+        r.put("especialidad", a.get("especialidad"));
+        return r;
     }
 
     private void avisarAgendada(Map<String, Object> v) {
@@ -289,6 +372,7 @@ final class Agenda {
         String visitaId = insertarVisita(solicitudId, (String) s.get("viviendaId"), (String) bloque.get("maestroId"),
                 (String) s.get("propietarioId"), fecha, hora, "propuesta", true, (String) s.get("direccion"), (String) s.get("codigo"),
                 null, motivo, "agente");
+        fijarPlazo(visitaId, true);
         Map<String, Object> v = visita(visitaId);
         r.put("visita", v);
         r.put("mensaje", "Marcado como URGENTE (" + porque + "). Propuse la visita del " + cuando(v) + " con " + v.get("maestro")
@@ -392,6 +476,15 @@ final class Agenda {
         Map<String, Object> v = visita(visitaId);
         String nuevo = "1".equals(digito) ? "confirmada" : "rechazada";
         db.ejecutar("update visitas set confirmacion_cliente = ? where id = ?", nuevo, visitaId);
+        if ("1".equals(digito) && "propuesta".equals(v.get("estado"))) {
+            // El cliente acepta: la visita queda agendada (firme)
+            db.ejecutar("update visitas set estado = 'agendada', confirmada_por = coalesce(confirmada_por, 'cliente') where id = ?", visitaId);
+            if (v.get("solicitudId") != null) {
+                db.ejecutar("update solicitudes set estado = 'agendada' where id = ? and estado not in ('cerrada','rechazada')",
+                        v.get("solicitudId"));
+            }
+            avisarAgendada(visita(visitaId));
+        }
         db.ejecutar("insert into notificaciones (canal, usuario_id, asunto, mensaje, estado, proveedor, visita_id)"
                 + " values ('llamada', ?, 'Respuesta a la llamada', ?, 'respondida', ?, ?)", v.get("clienteId"),
                 "Marcó " + digito + ": " + ("1".equals(digito) ? "confirma la visita" : "pide cambiar la hora"), via, visitaId);
@@ -425,20 +518,94 @@ final class Agenda {
 
     // ------------------------------------------------------- cierre automático
 
-    /** Visitas agendadas cuya hora ya terminó: quedan realizadas y se envía el respaldo. */
+    /**
+     * Propuestas que el cliente no aceptó a tiempo (24 h; 2 h si es urgente): el cupo se libera
+     * y se le ofrece la siguiente hora libre del mismo maestro, con un plazo nuevo.
+     * Las visitas agendadas ya no se cierran solas: las cierra el maestro con evidencia y firma.
+     */
     void cerrarVencidas() {
         long t = System.currentTimeMillis();
         if (t - ultimoCierre < 30_000) return;
         ultimoCierre = t;
-        String ahora = Calendario.ahora().toString();
-        for (Map<String, Object> f : db.lista("select id from visitas where estado = 'agendada'"
-                + " and (fecha + hora + interval '" + Calendario.DURACION_MIN + " minutes') < ?::timestamp", ahora)) {
+        for (Map<String, Object> f : db.lista("select id from visitas where estado = 'propuesta'"
+                + " and vence_confirmacion is not null and vence_confirmacion < now() and confirmacion_cliente <> 'confirmada'")) {
             try {
-                cerrar(visita((String) f.get("id")), null, "sistema");
+                Map<String, Object> v = visita((String) f.get("id"));
+                db.ejecutar("update visitas set estado = 'cancelada', cancelada_en = now(), resultado = 'vencida' where id = ?", v.get("id"));
+                ofrecerSiguiente(v, "No alcanzó a aceptar la visita del " + cuando(v) + " y liberamos el cupo.");
             } catch (RuntimeException e) {
-                System.err.println("cierre de visita falló: " + e.getMessage());
+                System.err.println("liberar propuesta vencida falló: " + e.getMessage());
             }
         }
+    }
+
+    /** Nueva propuesta con la siguiente hora libre del mismo maestro (o del primero libre). */
+    private Map<String, Object> ofrecerSiguiente(Map<String, Object> v, String porque) {
+        LocalDateTime desde = Calendario.ahora().plusHours(1);
+        List<Map<String, Object>> libres = cal.bloquesLibres((String) v.get("maestroId"), desde, 10);
+        Map<String, Object> b = libres.isEmpty() ? cal.primerBloque(desde, List.of()) : libres.get(0);
+        if (b == null) {
+            avisarTrabajadores("Sin hora para reofrecer", porque + " No quedan bloques libres: asígnala a mano.", (String) v.get("id"));
+            return null;
+        }
+        boolean urgente = Boolean.TRUE.equals(v.get("urgente"));
+        String id = insertarVisita((String) v.get("solicitudId"), (String) v.get("viviendaId"), (String) b.get("maestroId"),
+                (String) v.get("clienteId"), LocalDate.parse((String) b.get("fecha")), LocalTime.parse((String) b.get("hora")),
+                "propuesta", urgente, (String) v.get("direccion"), (String) v.get("unidad"), (String) v.get("telefono"),
+                (String) v.get("notas"), "sistema");
+        fijarPlazo(id, urgente);
+        Map<String, Object> nueva = visita(id);
+        avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Le ofrecemos otra hora",
+                porque + " Le ofrecemos el " + cuando(nueva) + " con " + nueva.get("maestro") + ". Acéptela en PostLlave dentro de "
+                        + (urgente ? PLAZO_URGENTE_HORAS : PLAZO_HORAS) + " horas.", id, null);
+        return nueva;
+    }
+
+    /**
+     * Cierre del maestro: terminada (con foto de la firma del cliente en el talonario y evidencia),
+     * o propietario ausente / hay que volver (se ofrece la siguiente hora).
+     */
+    private void cierre(Context ctx) {
+        Usuario u = usuario(ctx);
+        Map<String, Object> v = visita(ctx.pathParam("id"));
+        boolean suya = "maestro".equals(u.rol()) && u.id().equals(v.get("maestroId"));
+        if (!suya && !u.es("inmobiliaria")) throw new Falla(403, "Solo el maestro de la visita o postventa");
+        if (!List.of("agendada", "propuesta").contains(v.get("estado"))) throw new Falla(409, "La visita ya está cerrada");
+        Map<String, Object> b = cuerpo(ctx);
+        String resultado = texto(b, "resultado", true);
+        if (!List.of("terminada", "ausente", "reagendar").contains(resultado)) throw new Falla(400, "Resultado inválido");
+        String informe = texto(b, "informe", true);
+        if (informe.length() < 5 || informe.length() > 2000) throw new Falla(400, "Escribe qué se hizo (5 a 2000 caracteres)");
+        List<String> evidencia = new ArrayList<>();
+        if (b.get("evidencia") instanceof List<?> l) {
+            for (Object o : l) {
+                String k = String.valueOf(o);
+                if (!k.startsWith("solicitudes/")) throw new Falla(400, "Foto inválida");
+                evidencia.add(k);
+            }
+        }
+        if (evidencia.size() > 6) throw new Falla(400, "Máximo 6 fotos");
+        String firma = texto(b, "firmaKey", false);
+        String json = "[" + String.join(",", evidencia.stream().map(k -> "\"" + k.replace("\"", "") + "\"").toList()) + "]";
+        if ("terminada".equals(resultado)) {
+            if (firma == null || !firma.startsWith("solicitudes/")) {
+                throw new Falla(400, "Falta la foto del talonario firmado por el cliente");
+            }
+            db.ejecutar("update visitas set estado = 'agendada' where id = ? and estado = 'propuesta'", v.get("id"));
+            db.ejecutar("update visitas set resultado = 'terminada', evidencia = ?::jsonb, firma_key = ?, informe = ? where id = ?",
+                    json, firma, informe, v.get("id"));
+            cerrar(visita((String) v.get("id")), informe, u.id());
+            ctx.json(visita((String) v.get("id")));
+            return;
+        }
+        db.ejecutar("update visitas set estado = 'cancelada', cancelada_en = now(), resultado = ?, evidencia = ?::jsonb,"
+                + " informe = ? where id = ?", resultado, json, informe, v.get("id"));
+        String porque = "ausente".equals(resultado) ? "El maestro no encontró a nadie en la visita del " + cuando(v) + "."
+                : "El maestro indicó que debe volver: " + informe;
+        Map<String, Object> nueva = ofrecerSiguiente(v, porque);
+        avisarTrabajadores("Visita " + ("ausente".equals(resultado) ? "sin propietario" : "por reagendar") + " (" + v.get("viviendaCodigo") + ")",
+                porque + (nueva != null ? " Nueva propuesta: " + cuando(nueva) + "." : ""), (String) v.get("id"));
+        ctx.json(nueva != null ? nueva : visita((String) v.get("id")));
     }
 
     private void cerrar(Map<String, Object> v, String observaciones, String por) {

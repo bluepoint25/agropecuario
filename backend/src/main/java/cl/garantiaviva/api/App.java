@@ -26,7 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * API de Garantía Viva. Todas las rutas viven bajo /api.
+ * API de PostLlave. Todas las rutas viven bajo /api.
  * Autenticación: Bearer JWT (sesiones de demostración firmadas por esta API) o
  * X-Agent-Token para el agente Ruby.
  */
@@ -214,6 +214,11 @@ public final class App {
         });
 
         app.post("/api/archivos/url-subida", this::urlSubida);
+        app.post("/api/solicitudes/{id}/revisada", ctx -> {
+            rol(ctx, "inmobiliaria");
+            db.ejecutar("update solicitudes set revisada_en = coalesce(revisada_en, now()) where id = ?", ctx.pathParam("id"));
+            ctx.json(Map.of("ok", true));
+        });
         app.get("/api/manual/buscar", this::buscarManual);
 
         // --- Decisiones del agente ---
@@ -427,10 +432,19 @@ public final class App {
 
     // ----------------------------------------------------------- solicitudes
 
+    // Una sola escala en toda la plataforma (semáforo + prioridad), derivada del triaje del agente:
+    // urgente → crítica/alta · alta → moderada/alta · media → moderada/media · baja → leve/baja.
+    // Un reclamo marcado urgente por la regla de palabras es crítico aunque el agente aún no lo vea.
+    static final String TRIAJE = " case when s.urgente or d.prioridad = 'urgente' then 'urgente'"
+            + "      when d.prioridad in ('alta','media') then 'moderada' when d.prioridad = 'baja' then 'leve' end as criticidad,"
+            + " case when s.urgente or d.prioridad in ('urgente','alta') then 'alta' else d.prioridad end as prioridad,";
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     private static final String SQL_SOLICITUD = "select s.id, s.vivienda_id, v.codigo as vivienda_codigo, s.descripcion, s.foto_key,"
             + " s.disponibilidad, s.estado, s.creada_en, s.decision_id, s.orden_id, v.proyecto_nombre, s.urgente, s.motivo_urgencia,"
-            + " d.responsable, d.categoria, d.estado as estado_decision, d.prioridad, d.requiere_visita, d.cubierta,"
-            + " v.direccion as vivienda_direccion, v.propietario_id,"
+            + " d.responsable, d.categoria, d.estado as estado_decision, d.requiere_visita, d.cubierta," + TRIAJE
+            + " v.direccion as vivienda_direccion, v.propietario_id, s.propuesta_visita, s.revisada_en,"
             + " case when d.estado in ('automatica','aprobada','corregida') and d.respuesta_cliente is not null then jsonb_build_object("
             + "   'resumen', d.respuesta_cliente, 'puedeResolverSolo', not d.requiere_visita, 'requiereEmergencia', false) end as guia_manual,"
             + " case when d.estado in ('automatica','aprobada','corregida') then jsonb_build_object("
@@ -498,6 +512,17 @@ public final class App {
         // Regla en código: palabras de urgencia ("se rompió", "fuga", "sin agua"...). El agente también puede marcarla.
         String motivo = Urgencia.motivo(descripcion);
         Map<String, Object> urgencia = null;
+        if (motivo == null) {
+            // El agente le muestra al cliente una ventana posible; postventa confirma la hora exacta
+            try {
+                Map<String, Object> ventana = agenda.ventanaPropuesta(descripcion);
+                if (ventana != null) {
+                    db.ejecutar("update solicitudes set propuesta_visita = ?::jsonb where id = ?", JSON.writeValueAsString(ventana), id);
+                }
+            } catch (Exception e) {
+                System.err.println("No se pudo calcular la ventana de visita: " + e.getMessage());
+            }
+        }
         if (motivo != null) {
             try {
                 urgencia = agenda.proponerUrgente(id, motivo);
@@ -543,7 +568,7 @@ public final class App {
     }
 
     private void urlSubida(Context ctx) throws Exception {
-        rol(ctx, "propietario", "inmobiliaria", "constructora", "proveedor");
+        rol(ctx, "propietario", "inmobiliaria", "constructora", "proveedor", "maestro", "arrendatario");
         if (!srv.almacenamientoListo()) throw new Falla(503, "El almacenamiento de fotos no está configurado");
         Map<String, Object> b = cuerpo(ctx);
         String tipo = texto(b, "tipo", true);
@@ -575,9 +600,7 @@ public final class App {
     private static final String SQL_DECISION = "select d.id, d.solicitud_id, d.estado, d.creada_en, s.descripcion as descripcion_solicitud,"
             + " v.codigo as vivienda_codigo, d.categoria, d.cubierta, d.vence_garantia, d.responsable, d.fecha_propuesta,"
             + " d.requiere_aprobacion, d.motivos_aprobacion, d.motivo, d.cita, d.costo_estimado, d.confianza, d.modelo,"
-            + " case d.prioridad when 'urgente' then 'alta' else d.prioridad end as prioridad, d.requiere_visita, d.respuesta_cliente, s.urgente,"
-            + " case when d.prioridad = 'urgente' or s.urgente then 'urgente' when d.prioridad in ('alta','media') then 'moderada'"
-            + "      when d.prioridad = 'baja' then 'leve' end as criticidad,"
+            + " d.requiere_visita, d.respuesta_cliente, s.urgente," + TRIAJE
             + " case when d.respuesta_cliente is not null then jsonb_build_object('resumen', d.respuesta_cliente,"
             + "      'puedeResolverSolo', not d.requiere_visita, 'requiereEmergencia', false) end as guia_manual"
             + " from decisiones d join solicitudes s on s.id = d.solicitud_id join viviendas v on v.id = s.vivienda_id";
