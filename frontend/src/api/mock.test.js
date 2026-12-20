@@ -303,3 +303,13 @@ test('administración registra la inscripción CBR; el residente no puede cambia
   assert.equal(g.vence, '2028-06-01');
   await assert.rejects(patch('/viviendas/viv-504/fechas', { fechaInscripcion: '2024-01-01' }), /administración/);
 });
+
+test('la garantía del propietario usa el mismo plazo configurado que postventa', async () => {
+  entrar('trabajador');
+  const config = await get('/agente/config');
+  await mockFetch('PUT', '/agente/config', { ...config, plazosGarantiaAnios: { ...config.plazosGarantiaAnios, estructura: 8 } });
+  entrar('cliente');
+  const g = (await get('/viviendas/viv-504/garantias')).find((x) => x.tipo === 'estructura');
+  assert.equal(g.anios, 8);
+  assert.equal(g.vence, '2032-03-01');
+});
