@@ -130,9 +130,9 @@ h3 { font-size: 1.06667rem; font-weight: 600; color: var(--fuerte); margin: 0 0 
 .pagina-cabecera > .acciones { flex-wrap: wrap; }
 .pagina-cabecera p { color: var(--sutil); margin: 0; }
 
-/* Indicadores: números en fila, divididos por línea vertical */
+/* Las tarjetas se redistribuyen también al agrandar el texto. */
 .kpis {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 16px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 16px;
   margin-bottom: 28px;
 }
 .kpi { display: flex; flex-direction: column; gap: 8px; padding: 20px; background: var(--superficie); border: 1px solid var(--linea); border-radius: 16px; min-width: 0; box-shadow: var(--sombra-xs); }

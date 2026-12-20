@@ -134,7 +134,7 @@ function FormArrendatario({ id, onListo }) {
       <label>Nombre<input required {...campo('nombre')} /></label>
       <label>Correo (con él entra a pagar)<input type="email" required {...campo('email')} /></label>
       <label>Teléfono para WhatsApp<input type="tel" autoComplete="tel" inputMode="tel" placeholder="+56 9 1234 5678" {...campo('telefono')} /></label>
-      <label>Contraseña inicial<small className="sutil">Opcional, mínimo 8 caracteres. Sin contraseña intentamos enviar un correo para crearla.</small><input type="password" minLength={8} autoComplete="new-password" {...campo('clave')} /></label>
+      <label>Contraseña inicial<small className="sutil">{config.apiMode === 'mock' ? 'Demo local: usa la clave pública postllave. No enviamos correos ni guardamos contraseñas.' : 'Opcional, mínimo 8 caracteres. Sin contraseña intentamos enviar un correo para crearla.'}</small><input type="password" minLength={8} autoComplete="new-password" {...campo('clave')} /></label>
       <div className="fila-campos">
         <label>Arriendo (UF)<input type="number" step="0.1" min="1" max="500" required {...campo('montoUf')} /></label>
         <label>Día de pago<input type="number" min="1" max="28" required {...campo('diaPago')} /></label>
