@@ -153,6 +153,19 @@ test('finanzas calcula pagador y mantiene costo y aprobación tras volver a cons
   await assert.rejects(get('/finanzas'), { status: 403 });
 });
 
+test('el expediente contiene la orden existente y su cierre, sin inventar órdenes', async () => {
+  const [o] = await get('/ordenes?estado=agendada&paraCierre=true');
+  let exp = await get(`/finanzas/${o.solicitudId}`);
+  assert.equal(exp.solicitud.id, o.solicitudId);
+  assert.equal(exp.solicitud.orden.id, o.id);
+  assert.equal(exp.solicitud.orden.estado, 'agendada');
+  await patch(`/ordenes/${o.id}`, { estado: 'cerrada', fotoCierreKey: 'solicitudes/demo/cierre.jpg', observaciones: 'Ventana reparada.' });
+  exp = await get(`/finanzas/${o.solicitudId}`);
+  assert.equal(exp.solicitud.orden.estado, 'cerrada');
+  assert.equal(exp.solicitud.orden.observaciones, 'Ventana reparada.');
+  assert.equal((await get('/finanzas/sol-001')).solicitud.orden, null);
+});
+
 test('los costos reales del formulario son números sumables y pueden borrarse', async () => {
   const [a, b] = await get('/finanzas');
   await patch(`/finanzas/${a.decisionId}`, { pagadorManual: 'inmobiliaria', costoReal: '42000', gastoEstado: 'aprobado' });

@@ -154,7 +154,12 @@ export function rutaNegocio(db, u, method, ruta, q, body, guardar) {
       return persistir(finanzas(db).find((x) => x.decisionId === id));
     }
     const filas = finanzas(db);
-    if (id) return filas.find((x) => x.solicitudId === id) || fallo(404, 'Expediente no encontrado.');
+    if (id) {
+      const fila = filas.find((x) => x.solicitudId === id);
+      if (!fila) fallo(404, 'Expediente no encontrado.');
+      return { ...fila, solicitud: { ...db.solicitudes.find((s) => s.id === id),
+        orden: db.ordenes.find((o) => o.solicitudId === id) || null } };
+    }
     return filas.filter((x) => !q.pagador || x.pagador === q.pagador);
   }
   if (area === 'kpis' && method === 'GET') {
