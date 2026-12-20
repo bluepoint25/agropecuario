@@ -25,6 +25,28 @@ Un agente de postventa que atiende el reclamo de principio a fin:
 6. **Previene:** la revisión de mantenimiento cruza sensores, garantías por vencer y mantenciones, y genera alertas.
 7. **Cierra la cuenta:** cada reclamo queda con su pagador, costo real, estado del gasto y un expediente con evidencia.
 
+## Las cinco preguntas
+
+| Pregunta | Respuesta |
+|---|---|
+| **¿Quién es su dueño?** | El área de postventa de la inmobiliaria. El superadmin escribe las instrucciones del agente (el texto que se agrega a su prompt) sin tocar código, el admin crea las cuentas de trabajadores, maestros y arrendatarios, y postventa responde por cada decisión que el agente toma. |
+| **¿Cuándo actúa?** | Por evento: en segundos cuando entra un reclamo (formulario o chat) y cada vez que alguien le escribe. Por calendario, con Vercel Schedules: todos los días a las 8:00 de Chile actualiza feriados y UF, genera los cobros del mes, envía recordatorios de pago y corre la revisión de mantenimiento (sensores, garantías por vencer, mantenciones); cada hora hábil cierra las visitas terminadas y envía el respaldo. |
+| **¿Hasta dónde llega sola?** | Clasifica, cita el manual, crea la orden y propone la visita en el primer bloque libre del maestro adecuado. No decide sola cuando el caso es de estructura, la garantía está vencida, la confianza es baja o el costo es alto: lo deja en la bandeja con el motivo. Las urgencias de fin de semana o feriado generan una alerta y una propuesta para el siguiente día hábil, pero la confirma el trabajador. Los pagos los hace el arrendatario en Mercado Pago, nunca el agente. |
+| **¿Cómo se corrige?** | Postventa aprueba, rechaza o corrige cada decisión en la bandeja, y la corrección entra como ejemplo en las siguientes. El trabajador reasigna o cancela visitas. El superadmin ajusta las instrucciones del agente. Las reglas con consecuencia legal o de costo (plazos de la LGUC, quién paga) están en código con tests, así que el modelo no las puede saltar. |
+| **¿Qué necesita para funcionar en una empresa real?** | Cargar sus proyectos, viviendas, manual del propietario y proveedores (hoy son datos de ejemplo, más datos públicos de feriados, UF y permisos de edificación). Conectar sensores reales. Un número de WhatsApp Business y una cuenta de Mercado Pago de producción. Validar con su área legal los plazos y las reglas de quién paga. Y medir durante un piloto qué porcentaje de casos resuelve sin intervención. |
+
+## Qué organizaciones conecta y qué ve cada una
+
+El track pide cuidar qué datos ve cada parte. Los permisos se aplican en la API (no en la pantalla) y el agente conversa con los permisos de quien le escribe, así que tampoco puede ver más.
+
+| Parte | Comparte | Ve |
+|---|---|---|
+| **Inmobiliaria (postventa)** | Decisiones, órdenes, agenda y reglas de pago | Todos los reclamos, viviendas, finanzas, cobranza y métricas |
+| **Constructora y subcontratistas (maestros)** | Diagnóstico, visita realizada y evidencia | Solo las visitas que tienen asignadas y la dirección de cada una |
+| **Propietario** | El reclamo con foto, y los datos de su arrendatario | Sus viviendas, garantías, reclamos y el estado de los cobros de sus arriendos |
+| **Arrendatario** | Fallas de la vivienda que arrienda y sus pagos | Solo sus cobros y las solicitudes de esa vivienda |
+| **Finanzas** | Costo real y estado del gasto | Quién paga cada reclamo, con la regla que lo decidió, y lo que se puede repetir contra la constructora |
+
 ## Cómo usa agentes
 
 - **Agente clasificador** (Ruby + RubyLLM + `gemini-3.5-flash-lite`): una llamada con salida estructurada validada por esquema, con contexto traído de la API (vivienda, manual, proveedores, correcciones humanas).
@@ -52,6 +74,6 @@ Un agente de postventa que atiende el reclamo de principio a fin:
 
 ## Estado
 
-Funciona en producción: 6 roles (superadmin, admin, trabajador, cliente, maestro y arrendatario), reclamos con ID único, filtros, evidencia y criticidad, bandeja de aprobación, mantenimiento predictivo, mapa 3D de incidencias, urgencias con agenda de maestros, órdenes y cierre, chat con herramientas y límites de temas, finanzas, arriendos y cobros, y métricas por rol. 35 tests automáticos cubren las reglas de garantía, el procesamiento, los límites del agente y los permisos de las herramientas del chat.
+Funciona en producción: 6 roles (superadmin, admin, trabajador, cliente, maestro y arrendatario), reclamos con ID único, filtros, evidencia y criticidad, bandeja de aprobación, mantenimiento predictivo, mapa 3D de incidencias, urgencias con agenda de maestros, órdenes y cierre, chat con herramientas y límites de temas, finanzas, arriendos y cobros, métricas por rol y tareas programadas diarias. 53 tests automáticos: 35 del agente (reglas de garantía, procesamiento, límites de temas y permisos de las herramientas del chat) y 18 de la API (urgencias, días hábiles y feriados, permisos por rol y avisos). GitHub Actions los corre en cada PR.
 
-**Próximos pasos:** integrar sensores reales (hoy son lecturas de ejemplo), programar la revisión de mantenimiento una vez al día, recibir reclamos por correo y WhatsApp (hoy esos canales solo envían avisos) y validar los plazos y reglas de pago con el área legal de una inmobiliaria.
+**Próximos pasos:** integrar sensores reales (hoy son lecturas de ejemplo), recibir reclamos por correo y WhatsApp (hoy esos canales solo envían avisos) y validar los plazos y reglas de pago con el área legal de una inmobiliaria.

@@ -13,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.YearMonth;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -67,6 +68,8 @@ public final class App {
     private final Cuentas cuentas;
     private Agenda agenda;
     private DatosPublicos datos;
+    private Arriendos arriendos;
+    private final String cronSecret = System.getenv("CRON_SECRET");
 
     App(Db db, Servicios srv, String jwtSecret, String agentToken, boolean demoAbierto) {
         this.db = db;
@@ -116,7 +119,7 @@ public final class App {
         Map<String, String> env = System.getenv();
         Calendario cal = new Calendario(db);
         Avisos avisos = new Avisos(db, json, env);
-        Arriendos arriendos = new Arriendos(db, json, avisos, cuentas, env);
+        arriendos = new Arriendos(db, json, avisos, cuentas, env);
         agenda = new Agenda(db, cal, avisos);
         datos = new DatosPublicos(db, json, arriendos, env);
         cuentas.registrar(app);
@@ -243,8 +246,47 @@ public final class App {
             rol(ctx, "inmobiliaria");
             ctx.json(llamarAgente("/revision", Map.of(), Duration.ofSeconds(60)));
         });
+        // Tareas programadas (Vercel Schedules en vercel.json). Las llama el programador de Vercel
+        // con el encabezado Authorization: Bearer CRON_SECRET; también se pueden correr a mano.
+        app.post("/api/tareas/{tarea}", this::tareaProgramada);
 
         return app;
+    }
+
+    // ----------------------------------------------------- tareas programadas
+
+    /**
+     * diaria (8:00 de Chile): actualiza feriados y UF, genera los cobros del mes, envía recordatorios
+     * de pago y corre la revisión de mantenimiento del agente.
+     * visitas (cada hora hábil): cierra las visitas cuya hora terminó y envía el respaldo.
+     * Cada paso es idempotente y un fallo no detiene a los demás.
+     */
+    private void tareaProgramada(Context ctx) {
+        String tarea = ctx.pathParam("tarea");
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("tarea", tarea);
+        r.put("inicio", Calendario.ahora().toString());
+        switch (tarea) {
+            case "diaria" -> {
+                r.put("datosPublicos", paso(() -> datos.importarTodo()));
+                r.put("cobrosCreados", paso(() -> arriendos.generarMes(YearMonth.now(Calendario.CHILE))));
+                r.put("recordatorios", paso(() -> arriendos.recordatorios()));
+                r.put("visitasCerradas", paso(() -> { agenda.cerrarVencidas(); return "ok"; }));
+                r.put("revisionMantenimiento", paso(() -> llamarAgente("/revision", Map.of(), Duration.ofSeconds(60))));
+            }
+            case "visitas" -> r.put("visitasCerradas", paso(() -> { agenda.cerrarVencidas(); return "ok"; }));
+            default -> throw new Falla(404, "Tarea desconocida: " + tarea);
+        }
+        System.out.println("tarea programada " + tarea + ": " + r);
+        ctx.json(r);
+    }
+
+    private static Object paso(java.util.function.Supplier<Object> f) {
+        try {
+            return f.get();
+        } catch (RuntimeException e) {
+            return Map.of("error", String.valueOf(e.getMessage()));
+        }
     }
 
     // ------------------------------------------------------------------ auth
@@ -253,6 +295,15 @@ public final class App {
         String path = ctx.path();
         if (path.equals("/api/salud") || path.startsWith("/api/demo/") || path.equals("/api/cuentas/entrar")
                 || path.equals("/api/cuentas/registro") || path.startsWith("/api/twilio/") || path.equals("/api/pagos/mercadopago")) return;
+        if (path.startsWith("/api/tareas/")) {
+            // Sin CRON_SECRET configurado las tareas no se pueden llamar desde afuera
+            String auth = ctx.header("Authorization");
+            if (cronSecret == null || cronSecret.length() < 16 || auth == null || !iguales(auth, "Bearer " + cronSecret)) {
+                throw new Falla(401, "Tarea programada no autorizada");
+            }
+            ctx.attribute("u", new Usuario("programador", "Programador de tareas", null, "agente", null, null));
+            return;
+        }
 
         String agente = ctx.header("X-Agent-Token");
         if (agente != null) {
