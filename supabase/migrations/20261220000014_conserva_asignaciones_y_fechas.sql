@@ -6,6 +6,9 @@ revoke all on function reiniciar_demo_sin_asignaciones() from public, anon, auth
 create or replace function reiniciar_demo() returns void
 language plpgsql security definer set search_path = public as $$
 begin
+  -- Serializa el snapshot con el consumo/renovación de enlaces. Sin este bloqueo,
+  -- una recuperación usada durante el reinicio podría volver a quedar disponible.
+  lock table recuperaciones_clave, usuarios in access exclusive mode;
   -- Incluye invitados sin contraseña y propietarios de datos públicos que la API
   -- crea después del núcleo SQL. También conserva la vivienda principal editada.
   create temp table _cuentas_guardadas on commit drop as select * from usuarios;
