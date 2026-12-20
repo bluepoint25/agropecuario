@@ -13,7 +13,7 @@ Después de entregar una vivienda, la inmobiliaria responde por ella durante añ
 1. **El propietario reporta** desde la app o conversando con el agente: describe la falla y adjunta una foto.
 2. **El agente clasifica en segundos.** El modelo (Google Gemini) lee el reclamo, la foto, el manual del propietario y las correcciones recientes de postventa, y propone categoría, responsable, costo y una cita textual del manual. Las reglas con consecuencia legal o de costo (plazos de garantía, cobertura, quién paga, cuándo decide una persona) se calculan en código.
 3. **Postventa solo revisa lo que importa.** Los casos simples salen con orden de trabajo y visita propuesta sin que nadie los toque. Estructura, garantía vencida, baja confianza o costo alto esperan aprobación en la bandeja, con el motivo explicado. Cada corrección humana entra como ejemplo en las decisiones siguientes.
-4. **Mantenimiento predictivo.** La revisión de mantenimiento (`POST /api/agente/revision`) cruza sensores (humedad, consumo de agua), garantías por vencer y mantenciones de equipos, y genera alertas antes de que aparezca el daño. No llama al modelo: es determinista.
+4. **Mantenimiento predictivo.** La revisión de mantenimiento (`POST /api/agente/revision`) cruza sensores (humedad, consumo de agua), garantías por vencer y mantenciones de equipos, y genera alertas antes de que aparezca el daño. No llama al modelo: es determinista. Corre sola todos los días a las 8:00 de Chile (Vercel Schedules).
 5. **Urgencias y agenda de maestros.** Una regla en código marca como urgente lo que no puede esperar ("se rompió", "fuga", "sin luz"), aunque el modelo esté caído. El agente propone la visita en el primer bloque libre de los 3 maestros (lunes a viernes, sin feriados) y el trabajador la confirma. El cliente confirma por llamada o WhatsApp (Twilio) y recibe el respaldo por correo (Resend). Sin credenciales, los avisos quedan registrados como simulados.
 6. **Finanzas.** Cada reclamo queda con quién paga y la regla que lo decidió, su costo real, el estado del gasto y un expediente con la evidencia listo para pagar o repetir el costo contra la constructora o el subcontratista.
 7. **Propiedades en arriendo.** El propietario ve a sus arrendatarios y el estado del arriendo (en UF del día) y de las cuentas de luz, agua, gas y gastos comunes. El arrendatario paga con Mercado Pago (o una pasarela de prueba sin credenciales) y también puede reportar fallas.
@@ -67,6 +67,7 @@ Todo se despliega como **un solo proyecto de Vercel con Services** ([vercel.json
 - **Si el modelo falla, nada se pierde.** Un rechazo o un error deja la solicitud en la bandeja para revisión manual. Si se usa Claude, además se activa el fallback del lado de Anthropic (`server-side-fallback-2026-07-01`).
 - **Secretos solo del lado del servidor.** La clave del modelo, la del rol de servicio de Supabase, el secreto JWT y la contraseña de la base viven en variables cifradas de Vercel. La API entra a Postgres con un rol propio con permisos mínimos (no el de servicio) y sirve las fotos con URLs firmadas de 1 hora. El agente solo acepta llamadas con `X-Agent-Token`.
 - **Límites del agente en código.** Los temas ajenos a la inmobiliaria (salud, programación, política) se bloquean antes de llamar al modelo. Lo simple va a un modelo barato (`gemini-3.5-flash-lite`) y lo complejo o urgente a uno más capaz (`gemini-3.5-flash`), con vuelta al barato si este falla ([agent/lib/agro/limites.rb](agent/lib/agro/limites.rb)).
+- **El agente también actúa sin que nadie lo llame.** Dos tareas programadas en [vercel.json](vercel.json) (Vercel Schedules) llaman a `POST /api/tareas/{tarea}`, protegido con `CRON_SECRET`: la diaria (8:00 de Chile) actualiza feriados y UF, genera los cobros del mes, envía recordatorios y corre la revisión de mantenimiento; la de visitas (cada hora hábil) cierra las visitas terminadas y manda el respaldo. Cada paso es idempotente y un fallo no detiene a los demás.
 - **Una sola plataforma de despliegue.** Partimos con Terraform sobre AWS (S3, CloudFront, Cognito, EventBridge). Para el plazo de la hackathon lo descartamos y movimos todo a Vercel + Supabase: un despliegue atómico de los tres servicios, previews por rama y sin infraestructura que mantener. El código de AWS se eliminó del repositorio.
 
 ## Correr en local
@@ -89,13 +90,15 @@ VITE_API_MODE=http API_PROXY_TARGET=http://localhost:8081 npm run dev
 
 Sin backend, `VITE_API_MODE=mock npm run dev` levanta el frontend con datos en el navegador.
 
-Tests del agente: `cd agent && docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"` (35 tests: reglas de garantía, procesador, límites de temas y urgencias, y permisos de las herramientas del chat). GitHub Actions corre estos tests y compila la API y el frontend en cada PR.
+Tests del agente: `cd agent && docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"` (35 tests: reglas de garantía, procesador, límites de temas y urgencias, y permisos de las herramientas del chat).
+
+Tests de la API: `cd backend && docker run --rm -v "$PWD:/src" -w /src maven:3.9-eclipse-temurin-21 mvn -q test` (18 tests: urgencias, días hábiles y feriados, permisos por rol y avisos). GitHub Actions corre ambos y compila el frontend en cada PR.
 
 ## Variables de entorno (Vercel)
 
 | Servicio | Variables |
 |---|---|
-| api | `DATABASE_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `AGENT_API_TOKEN`, `AGENTE_URL` (URL pública + `/agente`), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DEMO_ABIERTO`, `URL_PUBLICA`. Opcionales: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_WHATSAPP_FROM`, `RESEND_API_KEY`, `CORREO_DESDE`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPUBLICO_TICKET`, `DEMO_TELEFONO_CLIENTE` |
+| api | `DATABASE_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `AGENT_API_TOKEN`, `AGENTE_URL` (URL pública + `/agente`), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DEMO_ABIERTO`, `URL_PUBLICA`, `CRON_SECRET` (16+ caracteres, lo envía Vercel Schedules). Opcionales: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_WHATSAPP_FROM`, `RESEND_API_KEY`, `CORREO_DESDE`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPUBLICO_TICKET`, `DEMO_TELEFONO_CLIENTE` |
 | agente | `GEMINI_API_KEY` (se usa primero), o `ANTHROPIC_API_KEY` / `AI_GATEWAY_API_KEY`, `AGENT_API_TOKEN`, `AGRO_API_URL`. Opcionales: `AGRO_MODELO_GEMINI`, `AGRO_MODELO_GEMINI_CARO`, `AGRO_MODELO`, `AGRO_ESFUERZO`, `AGRO_FALLBACK`, `LANGSMITH_API_KEY` (trazas de cada conversación), `LANGSMITH_PROJECT` |
 
 Ninguna de estas variables va en el repositorio.
@@ -110,6 +113,8 @@ Ninguna de estas variables va en el repositorio.
 | 19 dic, 08:18 | `68ec5cc` | Chat con herramientas, finanzas, detalle de reclamos y agente con Gemini |
 | 19 dic, 17:56 | `a479a59` | Semáforo de criticidad, guía mientras llega el técnico, nueva portada y mapa 3D |
 | 19 dic, 19:48 | `835dcae` | Agenda de maestros, urgencias, avisos (Twilio y correo), arriendos y cobros, métricas, datos públicos y límites del agente |
+| 19 dic, 21:43 | `e6da1bb` | Se quita la infraestructura de AWS y el código sin uso |
+| 19 dic, 22:10 | — | Tareas programadas (Vercel Schedules), tests de la API y ficha con las cinco preguntas |
 
 ## Equipo
 

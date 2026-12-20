@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-# Verifica que la API Java compile. El despliegue lo hace Vercel (vercel.json).
+# Compila la API Java y corre sus tests. El despliegue lo hace Vercel (vercel.json).
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,4 +24,4 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - run: mvn -q -B package -DskipTests
+      - run: mvn -B verify

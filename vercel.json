@@ -41,5 +41,19 @@
         "service": "frontend"
       }
     }
-  ]
+  ],
+  "schedules": {
+    "tarea-diaria": {
+      "schedule": "0 8 * * *",
+      "timezone": "America/Santiago",
+      "path": "/api/tareas/diaria",
+      "requestMethod": "POST"
+    },
+    "cierre-visitas": {
+      "schedule": "20 10-17 * * 1-5",
+      "timezone": "America/Santiago",
+      "path": "/api/tareas/visitas",
+      "requestMethod": "POST"
+    }
+  }
 }

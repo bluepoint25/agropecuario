@@ -1,25 +1,30 @@
-# Guion de demo (2 minutos)
+# Guion de demo (3 minutos)
 
-**Antes de empezar:** abre https://garantia-viva.vercel.app/entrar y pulsa **Reiniciar datos de demostración**. Ten dos pestañas: una como **Cliente (Matías Fuentes)** y otra como **Trabajador (Carla Rojas)**.
+**Antes de empezar:** abre https://garantia-viva.vercel.app/entrar y pulsa **Reiniciar datos de demostración**. Ten tres pestañas: **Cliente (Matías Fuentes)**, **Trabajador (Carla Rojas)** y **Arrendatario (Diego Soto)**. Si configuraste Twilio, ten a mano el celular del cliente de la demo.
 
 ## 0:00 – 0:20 · El problema
-"Una inmobiliaria responde por cada vivienda hasta 10 años. Cada reclamo es un correo, una visita y una discusión sobre si la garantía cubre y quién paga. Garantía Viva es un agente que hace ese trabajo y deja a postventa solo las decisiones que importan."
+"Una inmobiliaria responde por cada vivienda hasta 10 años. Cada reclamo es un correo, una visita y una discusión sobre si la garantía cubre y quién paga. Garantía Viva es un agente que hace ese trabajo, conecta a la inmobiliaria, la constructora, el propietario y el arrendatario, y deja a postventa solo las decisiones que importan."
 
-## 0:20 – 0:50 · El cliente reclama conversando (pestaña Cliente)
-1. En el panel del agente escribe: *"Se filtra agua bajo el lavaplatos desde ayer, moja el mueble"*.
-2. El agente registra el reclamo y responde con la clasificación: instalación, cubierta por garantía, visita propuesta y la cita del manual. Debajo se ve qué consultó.
-3. Pregunta: *"¿Qué garantías tengo vigentes?"*. Responde con las fechas de su vivienda. "Solo ve su vivienda: el agente usa los permisos de Matías, no los suyos."
+## 0:20 – 1:00 · Una urgencia en domingo (pestaña Cliente)
+1. En el panel del agente escribe: *"Se rompió la llave del lavaplatos y sale mucha agua"*.
+2. El agente registra el reclamo, lo clasifica (instalación, cubierta, cita del manual) y lo marca **URGENTE**. La regla está en código: funciona aunque el modelo falle.
+3. Es domingo: no hay maestros. Propone el **primer bloque del lunes** con el maestro de gasfitería y muestra la guía para cortar el agua mientras llega.
+4. Pregunta: *"¿Qué garantías tengo vigentes?"*. Responde con las fechas de su vivienda. "El agente usa los permisos de Matías: no puede ver la vivienda de otro."
 
-## 0:50 – 1:20 · Postventa decide solo lo que importa (pestaña Trabajador)
-1. **Reclamos**: aparece el reclamo nuevo con su ID. Filtra por estado y abre uno para ver la evidencia: foto, decisión, cita y orden.
-2. **Bandeja del agente**: la grieta diagonal es **estructura** y la decide una persona; la Casa 7 tiene la garantía de terminación **vencida** y el rechazo lo confirma una persona. Corrige uno: "esta corrección entra como ejemplo en las próximas decisiones".
+## 1:00 – 1:45 · Postventa tiene la última palabra (pestaña Trabajador)
+1. **Agenda de maestros**: la visita urgente aparece marcada en rojo con el motivo. Carla la **confirma** o la **reasigna** a otro bloque.
+2. **Llamar**: llama al cliente, que confirma marcando 1 (con Twilio configurado suena el celular; sin credenciales queda registrado como simulado en **Avisos enviados**).
+3. **Bandeja del agente**: la grieta diagonal es **estructura** y la decide una persona; la Casa 7 tiene la garantía **vencida**. Corrige uno: "esta corrección entra como ejemplo en las próximas decisiones".
+4. **Mantenimiento predictivo**: la humedad del baño de Torre A - 302 sube 7 días seguidos (84% con umbral de 70%). Alerta antes de que haya daño. "Esta revisión corre sola todos los días a las 8:00."
 
-## 1:20 – 1:40 · Mantenimiento predictivo
-**Mantenimiento predictivo**: la humedad del baño de Torre A - 302 sube 7 días seguidos (84% con umbral de 70%). Alerta crítica antes de que haya daño visible.
+## 1:45 – 2:20 · Arriendos y cobros (pestañas Cliente y Arrendatario)
+1. Cliente → **Mis propiedades**: ve a su arrendatario y el estado de arriendo (en UF del día), luz, agua, gas y gastos comunes: pagado, pendiente o atrasado.
+2. Arrendatario → **Mis pagos**: paga un cobro pendiente (Mercado Pago de prueba o la pasarela interna). Vuelve a la pestaña Cliente: ese cobro ya aparece **pagado**.
+3. "Los recordatorios de pago salen solos cada mañana por WhatsApp y correo."
 
-## 1:40 – 2:00 · Finanzas y cierre
-1. **Quién paga**: cada reclamo con su pagador y la regla que lo decidió.
-2. **Resumen de costos**: cuánto asume la inmobiliaria y cuánto puede repetir contra constructora y subcontratistas.
-3. Cierre: "El agente (Gemini) clasifica y cita el manual. Las reglas de garantía, quién paga y la aprobación humana están en código con tests. Corre en Vercel y Supabase."
+## 2:20 – 3:00 · Finanzas y cierre (pestaña Trabajador)
+1. **Quién paga**: cada reclamo con su pagador y la regla que lo decidió. **Resumen de costos**: lo que asume la inmobiliaria y lo que puede repetir contra la constructora y los subcontratistas.
+2. **Métricas**: reclamos abiertos y urgentes, decisiones automáticas, ocupación de los maestros y cobros atrasados.
+3. Cierre: "El modelo (Gemini) clasifica y cita el manual. Las reglas de garantía, urgencia, días hábiles, quién paga y la aprobación humana están en código con 53 tests. Corre en Vercel y Supabase con datos públicos de Chile (feriados, UF y permisos de edificación)."
 
-**Si algo falla en vivo:** sin clave del modelo, el chat lo dice y los reclamos quedan en la bandeja para revisión manual. Usa el reclamo ya clasificado de la Torre A - 504 (sol-000) para mostrar una decisión completa.
+**Si algo falla en vivo:** sin clave del modelo, el chat lo dice y los reclamos quedan en la bandeja para revisión manual; la urgencia y la agenda siguen funcionando porque son reglas en código. Usa el reclamo ya clasificado de la Torre A - 504 (sol-000) para mostrar una decisión completa.

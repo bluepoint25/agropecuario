@@ -60,9 +60,13 @@ final class Calendario {
 
     /** Primer día hábil estrictamente después de {@code d}. */
     LocalDate siguienteHabil(LocalDate d) {
-        Set<LocalDate> fer = feriados(d, d.plusDays(30));
+        return siguienteHabil(d, feriados(d, d.plusDays(30)));
+    }
+
+    /** Primer día después de {@code d} que no es sábado, domingo ni feriado. */
+    static LocalDate siguienteHabil(LocalDate d, Set<LocalDate> feriados) {
         LocalDate x = d.plusDays(1);
-        while (finDeSemana(x) || fer.contains(x)) x = x.plusDays(1);
+        while (finDeSemana(x) || feriados.contains(x)) x = x.plusDays(1);
         return x;
     }
 
