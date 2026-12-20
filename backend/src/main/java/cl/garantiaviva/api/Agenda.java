@@ -396,12 +396,17 @@ final class Agenda {
     private void sincronizarOrden(Map<String, Object> v) {
         Object solicitud = v.get("solicitudId");
         if (solicitud == null) return;
-        db.ejecutar("with fecha as (select (select fecha from visitas where solicitud_id = ? and estado = 'agendada'"
-                + " order by creada_en desc, id desc limit 1) as visita)"
-                + " update ordenes set estado = case when fecha.visita is null then 'asignada' else 'agendada' end,"
-                + " fecha_visita = fecha.visita from fecha where solicitud_id = ? and estado in ('asignada','agendada')"
-                + " and (fecha.visita is not null or (estado = 'agendada' and fecha_visita = ?::date))",
-                solicitud, solicitud, v.get("fecha"));
+        db.tx(() -> {
+            // Crear la orden usa el mismo bloqueo: no perder una cancelación concurrente.
+            db.uno("select id from solicitudes where id = ? for update", solicitud);
+            db.ejecutar("with fecha as (select (select fecha from visitas where solicitud_id = ? and estado = 'agendada'"
+                    + " order by creada_en desc, id desc limit 1) as visita)"
+                    + " update ordenes set estado = case when fecha.visita is null then 'asignada' else 'agendada' end,"
+                    + " fecha_visita = fecha.visita from fecha where solicitud_id = ? and estado in ('asignada','agendada')"
+                    + " and (fecha.visita is not null or (estado = 'agendada' and fecha_visita = ?::date))",
+                    solicitud, solicitud, v.get("fecha"));
+            return null;
+        });
     }
 
     private void confirmar(Context ctx) {
