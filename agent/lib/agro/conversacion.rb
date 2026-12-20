@@ -1,4 +1,5 @@
 require 'ruby_llm'
+require 'timeout'
 
 module Agro
   # Chat con el agente. Claude decide qué herramientas usar; cada herramienta
@@ -60,26 +61,46 @@ module Agro
 
       # 2. Enrutamiento: barato para lo simple, caro para lo complejo o urgente (con respaldo al barato)
       ruta = Limites.ruta(pregunta, rol: usuario['rol'])
+      usadas = []
       r = begin
-        conversar(usuario, token, historial, instrucciones, ruta)
+        if ruta == :caro
+          # El modelo caro tiene un plazo: si no responde a tiempo, contesta el barato
+          Timeout.timeout(PLAZO_CARO) { conversar(usuario, token, historial, instrucciones, ruta, usadas) }
+        else
+          conversar(usuario, token, historial, instrucciones, ruta, usadas)
+        end
       rescue Clasificador::SinRespuesta
         raise
       rescue StandardError => e
         raise if ruta == :barato
 
         Agro.logger.warn("Modelo caro falló (#{e.class}: #{e.message}); se usa el barato")
-        conversar(usuario, token, historial, instrucciones, :barato).merge(respaldo: true)
+        respaldo(usuario, token, historial, instrucciones, usadas)
       end
       trazar(usuario, pregunta, r, inicio)
       r
     end
 
+    # Segundos que se espera al modelo caro antes de pasar al barato.
+    PLAZO_CARO = Integer(ENV.fetch('AGRO_PLAZO_CARO', '35'))
+    # Herramientas que cambian datos: si el modelo caro ya usó una, el respaldo no la repite.
+    ESCRITURA = %w[registrar_reclamo agendar_visita marcar_urgente].freeze
+
     private
 
-    def conversar(usuario, token, historial, instrucciones, ruta)
+    def respaldo(usuario, token, historial, instrucciones, usadas)
+      hechas = usadas & ESCRITURA
+      unless hechas.empty?
+        return { texto: 'Listo: tu solicitud quedó registrada y postventa ya la tiene. Puedes ver su estado en Mis solicitudes.',
+                 herramientas: usadas.uniq, modelo: @config.opciones_chat(:caro)[:model], ruta: 'caro', respaldo: true }
+      end
+
+      conversar(usuario, token, historial, instrucciones, :barato, []).merge(respaldo: true)
+    end
+
+    def conversar(usuario, token, historial, instrucciones, ruta, usadas = [])
       api = ApiClient.new(base_url: @api_url, bearer: token)
       chat = nuevo_chat(usuario, instrucciones, ruta)
-      usadas = []
       chat.with_tools(*herramientas(api, usuario).each { |h| h.registro = usadas })
       previos = historial[0...-1]
       previos.each do |m|

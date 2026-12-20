@@ -68,7 +68,7 @@ class LimitesTest < Minitest::Test
     conv = Agro::Conversacion.new(config: nil, api_url: 'http://api', procesador: nil,
                                   trazas: Class.new { def registrar(**) = nil }.new)
     rutas = []
-    conv.define_singleton_method(:conversar) do |_u, _t, _h, _i, ruta|
+    conv.define_singleton_method(:conversar) do |_u, _t, _h, _i, ruta, _usadas = []|
       rutas << ruta
       raise 'modelo no disponible' if ruta == :caro
 
