@@ -2,7 +2,7 @@ require 'net/http'
 require 'uri'
 
 module Agro
-  # Cliente de la API Java (contracts/openapi.yaml). El agente se identifica
+  # Cliente de la API Java (backend/). El agente se identifica
   # con X-Agent-Token; la API solo le permite las rutas del agente.
   class ApiClient
     class Error < StandardError; end

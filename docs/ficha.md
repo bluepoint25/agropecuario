@@ -22,7 +22,7 @@ Un agente de postventa que atiende el reclamo de principio a fin:
 3. **Aplica reglas en código** para lo que tiene consecuencia legal o de costo: plazo de garantía, cobertura, quién paga y cuándo decide una persona.
 4. **Actúa:** los casos simples salen con orden de trabajo y visita propuesta. Estructura, garantía vencida, baja confianza o costo alto esperan aprobación humana con el motivo explicado.
 5. **Aprende:** cada corrección de postventa entra como ejemplo en las decisiones siguientes.
-6. **Previene:** una revisión diaria cruza sensores, garantías por vencer y mantenciones, y genera alertas.
+6. **Previene:** la revisión de mantenimiento cruza sensores, garantías por vencer y mantenciones, y genera alertas.
 7. **Cierra la cuenta:** cada reclamo queda con su pagador, costo real, estado del gasto y un expediente con evidencia.
 
 ## Cómo usa agentes
@@ -52,6 +52,6 @@ Un agente de postventa que atiende el reclamo de principio a fin:
 
 ## Estado
 
-Funciona en producción: 4 roles, reclamos con ID único, filtros y evidencia, bandeja de aprobación, mantenimiento predictivo, órdenes y cierre, chat con herramientas y finanzas con datos reales. 21 tests automáticos cubren las reglas de garantía, el procesamiento y los permisos de las herramientas del chat.
+Funciona en producción: 6 roles (superadmin, admin, trabajador, cliente, maestro y arrendatario), reclamos con ID único, filtros, evidencia y criticidad, bandeja de aprobación, mantenimiento predictivo, mapa 3D de incidencias, urgencias con agenda de maestros, órdenes y cierre, chat con herramientas y límites de temas, finanzas, arriendos y cobros, y métricas por rol. 35 tests automáticos cubren las reglas de garantía, el procesamiento, los límites del agente y los permisos de las herramientas del chat.
 
-**Próximos pasos:** integrar sensores reales (hoy son lecturas de ejemplo), conectar el correo y WhatsApp como canales de entrada, y validar los plazos y reglas de pago con el área legal de una inmobiliaria.
+**Próximos pasos:** integrar sensores reales (hoy son lecturas de ejemplo), programar la revisión de mantenimiento una vez al día, recibir reclamos por correo y WhatsApp (hoy esos canales solo envían avisos) y validar los plazos y reglas de pago con el área legal de una inmobiliaria.

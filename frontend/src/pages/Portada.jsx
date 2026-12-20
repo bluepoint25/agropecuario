@@ -1,17 +1,10 @@
 import { Link } from 'react-router-dom';
-import { useAuth } from '../auth/AuthProvider.jsx';
 import Icono from '../components/Icono.jsx';
 import './portada.css';
 
 // Portada pública: qué es Garantía Viva y acceso a la demo (sin datos reales de incidencias)
 export default function Portada() {
-  const { modo, entrar } = useAuth();
-  const Cta = ({ className = 'boton', children = 'Ver la demo' }) =>
-    modo === 'cognito' ? (
-      <button className={className} onClick={() => entrar()}>Ingresar</button>
-    ) : (
-      <Link className={className} to="/entrar">{children}</Link>
-    );
+  const Cta = ({ className = 'boton', children = 'Ver la demo' }) => <Link className={className} to="/entrar">{children}</Link>;
 
   return (
     <div className="portada">

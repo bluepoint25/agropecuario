@@ -1,7 +1,7 @@
 // API simulada en el navegador para desarrollar y demostrar sin backend.
-// Responde las mismas rutas de contracts/openapi.yaml y guarda el estado en
+// Responde las mismas rutas que la API Java y guarda el estado en
 // localStorage. El "agente" de este archivo es una simulación con reglas
-// simples; el agente real vive en agent/ y usa Claude.
+// simples; el agente real vive en agent/ y usa Google Gemini.
 import { USUARIOS_DEMO } from './usuarios-demo.js';
 import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
 
@@ -348,7 +348,6 @@ export async function mockFetch(method, path, body) {
   // El trabajador ve postventa, constructora y subcontratistas; el superadmin, todo
   const esMia = () => u?.rol === 'trabajador' || u?.rol === 'superadmin';
 
-  if (method === 'GET' && ruta === '/me') return res(u);
 
   if (seg[0] === 'viviendas') {
     if (seg.length === 1) return res(viviendasVisibles().filter((v) => !q.proyectoId || v.proyectoId === q.proyectoId));

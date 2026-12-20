@@ -148,11 +148,10 @@ const SECCIONES = { superadmin: SUPERADMIN, admin: ADMIN, trabajador: TRABAJADOR
 const EXTRA = [['/pago-prueba/:id', PagoPrueba], ['/pagos/resultado', ResultadoPago]];
 
 export default function App() {
-  const { usuario, cargando, salir, modo } = useAuth();
+  const { usuario, salir } = useAuth();
   const [agenteAbierto, setAgenteAbierto] = useState(true);
   const [filtro, setFiltro] = useState('');
 
-  if (cargando) return <p className="centrado">Cargando sesión…</p>;
   if (!usuario) {
     return (
       <Routes>
@@ -190,7 +189,7 @@ export default function App() {
           )}
           <span className="chip">
             <strong>{usuario.nombre}</strong>
-            <span className="sutil">{rol.etiqueta}{modo !== 'cognito' ? ' · demo' : ''}</span>
+            <span className="sutil">{rol.etiqueta} · demo</span>
           </span>
           <button className="boton secundario" onClick={salir}>Salir</button>
         </div>

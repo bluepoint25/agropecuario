@@ -36,7 +36,7 @@ module Agro
           modelo
         end
       new(
-        api_url: env.fetch('AGRO_API_URL', 'http://localhost:4010').chomp('/'),
+        api_url: env.fetch('AGRO_API_URL', 'http://localhost:8081').chomp('/'),
         agent_token: env.fetch('AGENT_API_TOKEN', 'token-local'),
         # Se mantiene el nombre del campo: indica si hay credencial del modelo.
         anthropic_api_key: env[clave],

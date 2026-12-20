@@ -9,11 +9,7 @@
 **/.bundle
 .claude
 agropecuario
-infra
 .github
 docs
-contracts
 *.pem
 *.key
-*.tfstate*
-*.tfvars

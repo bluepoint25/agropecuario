@@ -14,7 +14,7 @@ COPY --from=build /usr/local/bundle /usr/local/bundle
 COPY . .
 RUN useradd --system --uid 10001 agente && chmod +x bin/agente
 USER agente
-# ANTHROPIC_API_KEY y AGENT_API_TOKEN llegan como variables de entorno desde
+# GEMINI_API_KEY y AGENT_API_TOKEN llegan como variables de entorno desde
 # las variables cifradas de Vercel. No se copian a la imagen.
 ENV PORT=8090
 EXPOSE 8090

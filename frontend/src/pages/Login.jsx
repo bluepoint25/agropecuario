@@ -6,7 +6,7 @@ import { reiniciarMock } from '../api/mock.js';
 
 // Login real (correo + contraseña) y, para el jurado, accesos de demostración por rol.
 export default function Login() {
-  const { modo, entrar, entrarConClave, registrar, error, reiniciar } = useAuth();
+  const { entrar, entrarConClave, registrar, reiniciar } = useAuth();
   const [ocupado, setOcupado] = useState(false);
   const [fallo, setFallo] = useState(null);
   const [registro, setRegistro] = useState(false);
@@ -28,18 +28,6 @@ export default function Login() {
     e.preventDefault();
     intentar(() => (registro ? registrar(form) : entrarConClave(form.email, form.clave)));
   };
-
-  if (modo === 'cognito') {
-    return (
-      <div className="login">
-        <div className="login-caja">
-          <h1>Entrar a Garantía Viva</h1>
-          {error && <p className="error">{error.message}</p>}
-          <button className="boton" onClick={() => entrar()}>Ingresar</button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="login">
