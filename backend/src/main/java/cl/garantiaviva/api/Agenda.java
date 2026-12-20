@@ -641,17 +641,11 @@ final class Agenda {
     private void cerrar(Map<String, Object> v, String observaciones, String por) {
         db.ejecutar("update visitas set estado = 'realizada', realizada_en = now(),"
                 + " notas = coalesce(?, notas) where id = ? and estado = 'agendada'", observaciones, v.get("id"));
-        if (v.get("solicitudId") != null) {
-            db.ejecutar("update solicitudes set estado = 'cerrada' where id = ?", v.get("solicitudId"));
-            db.ejecutar("update ordenes set estado = 'cerrada', cerrada_en = now(), fecha_visita = ?::date,"
-                    + " observaciones = coalesce(?, observaciones) where solicitud_id = ? and estado <> 'cerrada'",
-                    v.get("fecha"), observaciones, v.get("solicitudId"));
-        }
         String resumen = "Respaldo PostLlave: la visita del " + cuando(v) + " con " + v.get("maestro") + " en "
                 + v.get("direccion") + ", " + v.get("unidad") + " quedó REALIZADA"
-                + (v.get("descripcion") != null ? ". Solicitud resuelta: " + v.get("descripcion") : "")
+                + ". Postventa debe verificar y cerrar la reparación con una foto del trabajo terminado"
                 + ". Código: " + v.get("id") + ".";
-        avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Su solicitud fue resuelta", resumen, (String) v.get("id"), null);
+        avisos.aUsuario((String) v.get("clienteId"), AVISO_CLIENTE, "Su visita fue registrada", resumen, (String) v.get("id"), null);
         avisarTrabajadores("Visita realizada (" + v.get("viviendaCodigo") + ")", resumen + " Cerrada por: " + por + ".",
                 (String) v.get("id"));
     }

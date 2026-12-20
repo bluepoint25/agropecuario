@@ -735,7 +735,7 @@ public final class App {
     }
 
     private static final String VISITA_INICIADA = "exists (select 1 from visitas v where v.solicitud_id = o.solicitud_id"
-            + " and v.estado = 'agendada' and v.fecha = o.fecha_visita and v.fecha + v.hora <= ?::timestamp)";
+            + " and v.estado in ('agendada', 'realizada') and v.fecha = o.fecha_visita and v.fecha + v.hora <= ?::timestamp)";
 
     private void ordenes(Context ctx) {
         String resp = filtroResponsable(usuario(ctx));

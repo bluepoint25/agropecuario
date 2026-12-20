@@ -58,6 +58,19 @@ test('cerrar exige foto y visita iniciada, y conserva la orden si falla', async 
   assert.equal((await get(`/solicitudes/${o.solicitudId}`)).estado, 'cerrada');
 });
 
+test('registrar una visita realizada no cierra su reparación sin foto', async () => {
+  const [o] = await get('/ordenes?estado=agendada&paraCierre=true');
+  entrar('maestro');
+  const v = (await get('/visitas')).find((x) => x.solicitudId === o.solicitudId);
+  assert.equal((await post(`/visitas/${v.id}/realizada`, { observaciones: 'Ventana ajustada.' })).estado, 'realizada');
+  entrar('trabajador');
+  assert.equal((await get(`/solicitudes/${o.solicitudId}`)).estado, 'agendada');
+  assert.ok((await get('/ordenes?estado=agendada&paraCierre=true')).some((x) => x.id === o.id));
+  await assert.rejects(patch(`/ordenes/${o.id}`, { estado: 'cerrada' }), { status: 400 });
+  await patch(`/ordenes/${o.id}`, { estado: 'cerrada', fotoCierreKey: 'solicitudes/demo/cierre.jpg' });
+  assert.equal((await get(`/solicitudes/${o.solicitudId}`)).estado, 'cerrada');
+});
+
 test('el pago de prueba persiste y se refleja en cobranza y métricas sin cobros duplicados', async () => {
   entrar('arrendatario');
   const cobros = await get('/cobros');

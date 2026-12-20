@@ -9,7 +9,7 @@ export function visitasActivas(visitas = []) {
 }
 
 export function pasoVisita(v) {
-  if (v.estado === 'realizada') return { estado: 'Visita realizada', siguiente: 'El equipo de postventa puede consultar el cierre.' };
+  if (v.estado === 'realizada') return { estado: 'Visita realizada', siguiente: 'Postventa verifica la reparación y su cierre con foto en Cerrar un trabajo.' };
   if (v.estado === 'cancelada') return { estado: 'Visita cancelada', siguiente: 'Postventa puede proponer una nueva hora.' };
   if (new Date(`${v.fecha}T${v.hora}`) <= new Date()) {
     return { estado: 'Hora cumplida', siguiente: 'El maestro o postventa debe registrar si la visita se realizó o coordinar otra hora.' };

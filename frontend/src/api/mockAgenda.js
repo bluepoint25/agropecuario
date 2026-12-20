@@ -141,10 +141,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
       if (v.estado !== 'agendada' || new Date(`${v.fecha}T${v.hora}`) > new Date()) fallo(409, 'La visita aún no empieza.');
       v.estado = 'realizada';
       v.notas = body.observaciones || v.notas;
-      const sol = db.solicitudes.find((s) => s.id === v.solicitudId);
-      if (sol) sol.estado = 'cerrada';
-      const orden = db.ordenes.find((o) => o.solicitudId === v.solicitudId);
-      if (orden) orden.estado = 'cerrada';
+      // Registrar la visita no sustituye el cierre de la orden con foto.
       return guardarVisita(v);
     }
     case 'llamar':
