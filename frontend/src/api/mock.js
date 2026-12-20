@@ -3,6 +3,7 @@
 // localStorage. El "agente" de este archivo es una simulación con reglas
 // simples; el agente real vive en agent/ y usa Google Gemini.
 import { USUARIOS_DEMO } from './usuarios-demo.js';
+import { rutaAgenda } from './mockAgenda.js';
 import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
 
 const CLAVE = 'agro.mock.v2';
@@ -343,11 +344,16 @@ export async function mockFetch(method, path, body) {
   const seg = ruta.split('/').filter(Boolean);
   const res = (x) => JSON.parse(JSON.stringify(x));
 
-  const viviendasVisibles = () =>
-    u?.rol === 'cliente' ? db.viviendas.filter((v) => v.id === u.viviendaId) : db.viviendas;
+  const viviendasVisibles = () => {
+    if (u?.rol === 'cliente') return db.viviendas.filter((v) => v.id === u.viviendaId);
+    if (u?.rol === 'arrendatario') return db.viviendas.filter((v) => v.arrendatario === u.nombre);
+    return db.viviendas;
+  };
   // El trabajador ve postventa, constructora y subcontratistas; el superadmin, todo
   const esMia = () => u?.rol === 'trabajador' || u?.rol === 'superadmin';
 
+  const agenda = rutaAgenda(db, u, method, ruta, q, body, guardar);
+  if (agenda !== undefined) return res(agenda);
 
   if (seg[0] === 'viviendas') {
     if (seg.length === 1) return res(viviendasVisibles().filter((v) => !q.proyectoId || v.proyectoId === q.proyectoId));
@@ -359,29 +365,47 @@ export async function mockFetch(method, path, body) {
   }
 
   if (seg[0] === 'solicitudes') {
+    const visibles = db.solicitudes.filter((s) => viviendasVisibles().some((v) => v.id === s.viviendaId));
+    if (method === 'POST' && seg[2] === 'analizar') {
+      const sol = visibles.find((s) => s.id === seg[1]);
+      if (!sol) throw new Error('Reclamo no encontrado.');
+      if (sol.decisionId) return res(db.decisiones.find((d) => d.id === sol.decisionId));
+      if (!navigator.onLine) return { modelo: 'ninguno' };
+      sol.estado = 'en_analisis';
+      guardar(db);
+      await esperar(2500);
+      const actual = leer();
+      const s = actual.solicitudes.find((x) => x.id === sol.id);
+      if (!s) throw new Error('Reclamo no encontrado.');
+      if (s.decisionId) return res(actual.decisiones.find((d) => d.id === s.decisionId));
+      const dec = simularDecision(actual, s);
+      actual.decisiones.unshift(dec);
+      s.decisionId = dec.id;
+      s.estado = dec.requiereAprobacion ? 'pendiente_aprobacion' : 'asignada';
+      if (!dec.requiereAprobacion) crearOrdenDesde(actual, dec);
+      guardar(actual);
+      return res(dec);
+    }
     if (method === 'POST') {
-      const viv = db.viviendas.find((v) => v.id === body.viviendaId);
+      const opciones = viviendasVisibles();
+      const viv = body.viviendaId ? opciones.find((v) => v.id === body.viviendaId) : opciones[0];
+      if (!viv) throw new Error('No encontramos una vivienda para el reclamo.');
+      if ((body.descripcion || '').trim().length < 10) throw new Error('Describe la falla con al menos 10 caracteres.');
       const sol = {
-        id: uid('sol'), ...body, viviendaCodigo: viv?.codigo, estado: 'en_analisis', creadaEn: ahora(), decisionId: null, ordenId: null,
+        id: uid('sol'), ...body, viviendaId: viv.id, viviendaCodigo: viv.codigo, viviendaDireccion: viv.direccion,
+        estado: 'recibida', creadaEn: ahora(), decisionId: null, ordenId: null,
       };
       db.solicitudes.unshift(sol);
       guardar(db);
-      // El agente simulado responde unos segundos después, como lo haría el real vía SQS
-      setTimeout(() => {
-        const d = leer();
-        const s = d.solicitudes.find((x) => x.id === sol.id);
-        const dec = simularDecision(d, s);
-        d.decisiones.unshift(dec);
-        s.decisionId = dec.id;
-        s.estado = dec.requiereAprobacion ? 'pendiente_aprobacion' : 'asignada';
-        if (!dec.requiereAprobacion) crearOrdenDesde(d, dec);
-        guardar(d);
-      }, 2500);
       return res(sol);
     }
-    if (seg[1]) return res(conResumen(db, db.solicitudes.find((s) => s.id === seg[1])));
-    let lista = db.solicitudes;
-    if (u?.rol === 'cliente') lista = lista.filter((s) => s.viviendaId === u.viviendaId);
+    if (seg[1]) {
+      const sol = visibles.find((s) => s.id === seg[1]);
+      if (!sol) throw new Error('Reclamo no encontrado.');
+      const orden = db.ordenes.find((o) => o.solicitudId === sol.id);
+      return res({ ...conResumen(db, sol), orden });
+    }
+    let lista = visibles;
     if (q.estado) lista = lista.filter((s) => s.estado === q.estado);
     if (q.viviendaId) lista = lista.filter((s) => s.viviendaId === q.viviendaId);
     let salida = lista.map((s) => conResumen(db, s));
@@ -473,7 +497,7 @@ export async function mockFetch(method, path, body) {
   if (ruta === '/agente/chat' && method === 'POST') {
     return res({
       texto: 'Estás en el modo demostración sin servidor: aquí el agente no conversa. '
-        + 'Con la API real (VITE_API_MODE=http) responde con Claude usando tus datos y permisos.',
+        + 'En este modo el formulario y la agenda permiten simular el flujo completo.',
       herramientas: [],
     });
   }

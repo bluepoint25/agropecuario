@@ -30,7 +30,7 @@ function Pagador({ valor }) {
 
 function GastoEstado({ valor }) {
   const tono = { por_aprobar: 'aviso', aprobado: 'info', enviado: 'info', pagado: 'ok' }[valor] || 'neutro';
-  return <span className={`insignia ${tono}`}>{ESTADOS_GASTO[valor] || valor}</span>;
+  return <span className={`insignia insignia-${tono}`}>{ESTADOS_GASTO[valor] || valor}</span>;
 }
 
 // ------------------------------------------------------------ Quién paga
