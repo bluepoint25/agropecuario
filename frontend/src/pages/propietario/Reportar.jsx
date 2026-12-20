@@ -43,12 +43,12 @@ function detectarRiesgos(texto) {
 export default function Reportar() {
   const { key } = useLocation();
   const [navegacion, setNavegacion] = useState(key);
-  const [formulario, setFormulario] = useState(key);
+  const [formulario, setFormulario] = useState(0);
   const [reciboVisible, setReciboVisible] = useState(false);
   if (navegacion !== key) {
     setNavegacion(key);
     if (reciboVisible) {
-      setFormulario(key);
+      setFormulario(formulario + 1);
       setReciboVisible(false);
     }
   }
