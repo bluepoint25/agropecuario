@@ -56,6 +56,7 @@ export default function MisSolicitudes() {
             const guiaManual = s.guiaManual || s.resumen?.guiaManual;
             const visita = porReclamo.get(s.id);
             const paso = visita && pasoVisita(visita);
+            const coberturaPendiente = s.estado === 'pendiente_aprobacion' || s.estadoDecision === 'pendiente';
             return (
               <article key={s.id} className={`tarjeta ${criticidad ? `fila-${criticidad}` : ''}`}>
                 <div className="fila-espaciada">
@@ -72,6 +73,9 @@ export default function MisSolicitudes() {
                   {paso ? (
                     <p><strong>{paso.estado}</strong> · {diaLargo(visita.fecha)} a las {visita.hora}. {paso.siguiente} <Link to="/agendar">Ver mis visitas</Link></p>
                   ) : <p>{EXPLICACION[s.estado]}</p>}
+                  {coberturaPendiente && (paso || s.estado !== 'pendiente_aprobacion') && (
+                    <p><strong>Cobertura en revisión.</strong> {EXPLICACION.pendiente_aprobacion}</p>
+                  )}
                 </div>
                 {s.resumen && <Resumen r={s.resumen} />}
                 <GuiaManual guia={guiaManual} criticidad={criticidad} titulo="Guía del manual para tu vivienda" />
