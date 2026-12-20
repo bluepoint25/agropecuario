@@ -129,7 +129,8 @@ export function rutaNegocio(db, u, method, ruta, q, body, guardar) {
       if (body.pagadorManual != null && !['propietario', 'inmobiliaria', 'constructora', 'subcontratista'].includes(body.pagadorManual)) fallo(400, 'Pagador inválido.');
       if (body.gastoEstado != null && !['por_aprobar', 'aprobado', 'enviado', 'pagado'].includes(body.gastoEstado)) fallo(400, 'Estado de gasto inválido.');
       if (body.costoReal != null && !(Number.isFinite(Number(body.costoReal)) && Number(body.costoReal) >= 0)) fallo(400, 'Costo real inválido.');
-      for (const k of ['pagadorManual', 'costoReal', 'gastoEstado', 'notaFinanzas']) if (Object.hasOwn(body, k)) d[k] = body[k];
+      for (const k of ['pagadorManual', 'gastoEstado', 'notaFinanzas']) if (Object.hasOwn(body, k)) d[k] = body[k];
+      if (Object.hasOwn(body, 'costoReal')) d.costoReal = body.costoReal == null ? null : Number(body.costoReal);
       return persistir(finanzas(db).find((x) => x.decisionId === id));
     }
     const filas = finanzas(db);

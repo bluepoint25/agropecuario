@@ -118,6 +118,16 @@ test('finanzas calcula pagador y mantiene costo y aprobación tras volver a cons
   await assert.rejects(get('/finanzas'), { status: 403 });
 });
 
+test('los costos reales del formulario son números sumables y pueden borrarse', async () => {
+  const [a, b] = await get('/finanzas');
+  await patch(`/finanzas/${a.decisionId}`, { pagadorManual: 'inmobiliaria', costoReal: '42000', gastoEstado: 'aprobado' });
+  await patch(`/finanzas/${b.decisionId}`, { pagadorManual: 'inmobiliaria', costoReal: '18000', gastoEstado: 'aprobado' });
+  const gastos = await get('/finanzas?pagador=inmobiliaria');
+  assert.equal(gastos.filter((f) => f.gastoEstado === 'aprobado').reduce((n, f) => n + (f.costoReal ?? f.costoEstimado), 0), 60000);
+  await patch(`/finanzas/${a.decisionId}`, { costoReal: null });
+  assert.equal((await get(`/finanzas/${a.solicitudId}`)).costoReal, null);
+});
+
 test('la importación local no declara datos externos importados y respeta el rol', async () => {
   assert.equal((await post('/datos/importar')).demoLocal.registros, 0);
   entrar('admin');
