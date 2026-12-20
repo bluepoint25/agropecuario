@@ -77,27 +77,27 @@
 .pl-demo-cabecera img { width:28px; height:42px; object-fit:contain; }
 .pl-demo-cabecera strong { display:block; font-size:14px; }
 .pl-demo-cabecera div>span { display:block; font-size:10px; color:#776887; margin-top:2px; }
-.pl-demo-etiqueta { margin-left:auto; font-size:9px; padding:5px 8px; border:1px solid #e5ddec; border-radius:5px; color:#776887; white-space:nowrap; }
+.pl-demo-etiqueta { margin-left:auto; font-size:10px; padding:5px 8px; border:1px solid #e5ddec; border-radius:5px; color:#776887; white-space:nowrap; }
 .pl-opciones { display:flex; flex-wrap:wrap; gap:6px; padding:20px 0; }
-.pl-opciones button { display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:10px; cursor:pointer; min-height:44px; padding:7px 10px; border-radius:7px; border:1px solid #e3d9ec; background:#fff; color:#675475; transition:background 150ms; }
+.pl-opciones button { display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:12px; cursor:pointer; min-height:44px; padding:7px 10px; border-radius:7px; border:1px solid #e3d9ec; background:#fff; color:#675475; transition:background 150ms; }
 .pl-opciones button:hover { background:#f4effa; }
 .pl-opciones button[aria-pressed="true"] { background:#432663; color:#fff; border-color:#432663; }
-.pl-dialogo { display:flex; flex-direction:column; gap:16px; min-height:265px; }
+.pl-dialogo { display:flex; flex-direction:column; gap:16px; min-height:310px; }
 .pl-mensaje-persona { background:#eee6f7; padding:14px 18px; border-radius:13px 13px 2px 13px; font-size:13px; line-height:1.6; max-width:84%; align-self:flex-end; }
 .pl-mensaje-llavi { max-width:94%; padding:0 4px; }
 .pl-autor { font-size:9px; letter-spacing:.12em; color:#8050a8; font-weight:600; display:flex; align-items:center; gap:8px; margin-bottom:8px; }
-.pl-mensaje-llavi p { font-size:13px; line-height:1.8; color:#65556e; }
-.pl-demo-nota { display:flex; align-items:center; gap:7px; font-size:9px; line-height:1.6; margin-top:auto!important; padding-top:20px; color:#7c6c89; }
+.pl-mensaje-llavi p { font-size:14px; line-height:1.8; color:#65556e; }
+.pl-demo-nota { display:flex; align-items:center; gap:7px; font-size:11px; line-height:1.6; margin-top:auto!important; padding-top:20px; color:#7c6c89; }
 .pl-demo-nota .icono { flex-shrink:0; }
 .pl-resultado { background:#e9e0f3; padding:35px; display:flex; flex-direction:column; align-items:flex-start; }
 .pl-resultado-icono { width:62px; height:62px; border:1px solid #d9cae6; border-radius:17px; display:grid; place-items:center; color:#77518f; margin-bottom:26px; }
-.pl-resultado>.pl-ceja { font-size:8px; letter-spacing:.12em; }
+.pl-resultado>.pl-ceja { font-size:10px; letter-spacing:.12em; }
 .pl-resultado h3 { font-size:30px; letter-spacing:-.04em; line-height:1.13; font-weight:500; max-width:300px; margin:13px 0; }
 .pl-resultado>p { font-size:12px; line-height:1.8; color:#6a567b; max-width:330px; }
 .pl-resultado ol { padding:0; list-style:none; width:100%; margin:24px 0; }
 .pl-resultado li { display:flex; align-items:center; gap:13px; padding:10px 0; border-bottom:1px solid #d8c9e5; font-size:11px; color:#554065; }
 .pl-resultado li>span { font-size:9px; color:#88699d; }
-.pl-resultado-etiqueta { display:inline-flex; align-items:center; gap:7px; padding:8px 11px; border:1px solid #cdb9dd; border-radius:6px; font-size:9px; color:#624477; margin-top:auto; }
+.pl-resultado-etiqueta { display:inline-flex; align-items:center; gap:7px; padding:8px 11px; border:1px solid #cdb9dd; border-radius:6px; font-size:11px; color:#624477; margin-top:auto; }
 .pl-proceso { background:#faf8fd; color:#30223f; }
 .pl-proceso .pl-ceja { color:#8b6c9f; }
 .pl-titulo-fila { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; }
@@ -152,7 +152,7 @@
 @media(max-width:1100px) {
   .pl-barra { padding-inline:5%; }.pl-nav { gap:20px; font-size:11px; }.pl-heroe { padding-inline:5%; }.pl-heroe h1 { font-size:76px; }.pl-heroe .pl-ceja { font-size:8px; }
   .pl-universo { transform:scale(.9); }.pl-manual { left:-7%; }.pl-casa { right:-6%; }.pl-flotante { padding:12px; gap:8px; }.pl-franja { gap:38px; }
-  .pl-seccion { padding:76px 5%; }.pl-conversacion { padding:23px; }.pl-resultado { padding:28px; }.pl-opciones button { font-size:9px; padding-inline:8px; }.pl-pasos { gap:22px; }
+  .pl-seccion { padding:76px 5%; }.pl-conversacion { padding:23px; }.pl-resultado { padding:28px; }.pl-opciones button { font-size:11px; padding-inline:8px; }.pl-pasos { gap:22px; }
 }
 @media(max-width:800px) {
   .pl-barra { height:80px; }.pl-marca img { width:140px; }.pl-nav { display:none; }.pl-heroe { min-height:640px; padding:48px 5% 90px; }.pl-heroe h1 { font-size:66px; }
@@ -161,7 +161,7 @@
   .pl-hola { top:0; padding:10px 20px; }.pl-hola strong { font-size:34px; }.pl-hola>span { font-size:12px; }.pl-manual { bottom:54px; left:-15%; }.pl-casa { top:110px; right:-5%; }
   .pl-mini-icono { width:26px; height:30px; }.pl-flotante strong { font-size:10px; }.pl-flotante div>span { font-size:8px; }.pl-estrella-uno { left:12px; top:45px; }.pl-estrella-dos { right:5px; bottom:55px; font-size:30px; }.pl-universo-pie { font-size:7px; }
   .pl-acciones { gap:12px; }.pl-lima { padding:14px 17px; gap:20px; font-size:12px; }.pl-enlace { font-size:11px; }.pl-franja { gap:28px; padding:23px 5%; }.pl-franja>span { font-size:10px; gap:7px; }
-  .pl-demo { grid-template-columns:1fr; }.pl-dialogo { min-height:225px; }.pl-resultado { padding:30px; }.pl-resultado h3,.pl-resultado>p { max-width:none; }.pl-resultado-icono { width:48px; height:48px; margin-bottom:20px; }.pl-resultado ol { margin:18px 0; }
+  .pl-demo { grid-template-columns:1fr; }.pl-dialogo { min-height:250px; }.pl-resultado { padding:30px; }.pl-resultado h3,.pl-resultado>p { max-width:none; }.pl-resultado-icono { width:48px; height:48px; margin-bottom:20px; }.pl-resultado ol { margin:18px 0; }
   .pl-pasos { grid-template-columns:1fr 1fr; gap:30px; }.pl-paso-arriba { margin-bottom:24px; }.pl-roles { gap:24px; }.pl-roles h3 { font-size:23px; }.pl-cierre-estrella { left:10%; font-size:30px; }.pl-pie-enlaces { gap:18px; }
 }
 @media(max-width:580px) {
@@ -172,9 +172,9 @@
   .pl-manual { left:0; bottom:48px; }.pl-casa { right:-1%; top:112px; }.pl-flotante { padding:11px; }.pl-flotante strong { font-size:10px; }.pl-flotante div>span { font-size:8px; }.pl-estrella-uno { left:25px; }.pl-estrella-dos { right:10px; }.pl-universo-pie { bottom:6px; font-size:7px; }
   .pl-explorar { bottom:24px; left:6%; font-size:9px; }.pl-indice { display:none; }.pl-franja { display:grid; grid-template-columns:1fr 1fr; padding:25px 6%; gap:22px; }.pl-franja>span { font-size:11px; gap:12px; }
   .pl-seccion { padding:58px 6%; }.pl-seccion h2 { font-size:42px; margin:16px 0; }.pl-ceja { font-size:8px; }.pl-cabecera>p { font-size:13px; }
-  .pl-demo { margin-top:30px; border-radius:12px; }.pl-conversacion { padding:18px; }.pl-demo-etiqueta { font-size:8px; padding:4px 6px; }.pl-demo-cabecera { gap:9px; }.pl-demo-cabecera strong { font-size:12px; }.pl-demo-cabecera div>span { font-size:9px; }
-  .pl-opciones { gap:5px; padding:16px 0; }.pl-opciones button { font-size:9px; padding:7px; gap:5px; }.pl-opciones .icono { display:none; }.pl-dialogo { min-height:295px; }.pl-mensaje-persona { max-width:91%; font-size:12px; padding:12px 14px; }.pl-mensaje-llavi { max-width:100%; }.pl-mensaje-llavi p { font-size:12px; }.pl-demo-nota { font-size:8px; }
-  .pl-resultado { padding:25px; }.pl-resultado h3 { font-size:28px; }.pl-resultado>p { font-size:12px; }.pl-resultado-etiqueta { font-size:9px; }.pl-titulo-fila { display:block; }.pl-titulo-fila>p { margin-top:20px; font-size:12px; }
+  .pl-demo { margin-top:30px; border-radius:12px; }.pl-conversacion { padding:18px; }.pl-demo-etiqueta { font-size:10px; padding:4px 6px; }.pl-demo-cabecera { gap:9px; flex-wrap:wrap; }.pl-demo-cabecera strong { font-size:12px; }.pl-demo-cabecera div>span { font-size:10px; }
+  .pl-opciones { gap:5px; padding:16px 0; }.pl-opciones button { font-size:11px; padding:7px; gap:5px; }.pl-opciones .icono { display:none; }.pl-dialogo { min-height:355px; }.pl-mensaje-persona { max-width:91%; font-size:13px; padding:12px 14px; }.pl-mensaje-llavi { max-width:100%; }.pl-mensaje-llavi p { font-size:13px; }.pl-demo-nota { font-size:10px; }
+  .pl-resultado { padding:25px; }.pl-resultado h3 { font-size:28px; }.pl-resultado>p { font-size:13px; }.pl-resultado-etiqueta { font-size:10px; }.pl-titulo-fila { display:block; }.pl-titulo-fila>p { margin-top:20px; font-size:12px; }
   .pl-pasos { gap:30px 23px; margin-top:32px; }.pl-pasos h3 { font-size:16px; }.pl-pasos p { font-size:11px; }.pl-paso-arriba { margin-bottom:25px; }.pl-limite { align-items:flex-start; padding:20px; gap:12px; }.pl-limite p { font-size:10px; }.pl-limite strong { font-size:11px; margin-bottom:4px; }
   .pl-roles { grid-template-columns:1fr; gap:30px; margin-top:34px; }.pl-roles article { position:relative; padding-left:48px; }.pl-roles article>.icono { position:absolute; top:25px; left:0; }.pl-roles h3 { font-size:27px; max-width:none; }.pl-roles p { font-size:12px; margin-bottom:15px; max-width:none; }.pl-roles a { font-size:12px; }
   .pl-cierre { padding:70px 6%; }.pl-cierre h2 { font-size:64px; }.pl-cierre p { font-size:12px; }.pl-cierre-estrella { top:18%; left:5%; font-size:23px; }.pl-cierre-nota { font-size:9px; }
