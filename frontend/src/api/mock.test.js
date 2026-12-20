@@ -30,6 +30,8 @@ test('los seis roles cargan sus pantallas de negocio sin rutas faltantes', async
     if (u.rol === 'cliente') assert.ok((await get('/propiedades')).propiedades.length);
     if (['arrendatario', 'admin', 'trabajador', 'superadmin'].includes(u.rol)) assert.ok((await get('/cobros')).length);
     if (['admin', 'superadmin'].includes(u.rol)) assert.equal((await get('/datos/fuentes')).uf.simulada, true);
+    if (['admin', 'trabajador', 'superadmin'].includes(u.rol)) assert.deepEqual(await get('/avisos/estado'),
+      { llamada: 'simulado', whatsapp: 'simulado', sms: 'simulado', email: 'simulado' });
   }
 });
 

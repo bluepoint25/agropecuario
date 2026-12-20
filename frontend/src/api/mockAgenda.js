@@ -79,7 +79,7 @@ export function rutaAgenda(db, u, method, ruta, q, body, guardar) {
   };
 
   if (ruta === '/agenda/bloques' && method === 'GET') return { bloques: bloquesLibres(db, q) };
-  if (ruta === '/avisos/estado' && method === 'GET') return { llamada: 'simulada', whatsapp: 'simulado', email: 'simulado' };
+  if (ruta === '/avisos/estado' && method === 'GET') return { llamada: 'simulado', whatsapp: 'simulado', sms: 'simulado', email: 'simulado' };
   if (ruta === '/notificaciones' && method === 'GET') return [];
   if (ruta === '/maestros' && method === 'GET') return maestros();
   if (area === 'maestros' && accion === 'disponibilidad') {
