@@ -104,7 +104,7 @@ function FormArrendatario({ id, onListo }) {
   const [form, setForm] = useState({ nombre: '', email: '', telefono: '', clave: '', montoUf: '12', diaPago: '5' });
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
-  const campo = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
+  const campo = (k) => ({ name: k, value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
 
   const enviar = async (e) => {
     e.preventDefault();
@@ -122,7 +122,7 @@ function FormArrendatario({ id, onListo }) {
   };
 
   return (
-    <form className="formulario" onSubmit={enviar}>
+    <form noValidate className="formulario" onSubmit={enviar}>
       <label>Nombre<input required {...campo('nombre')} /></label>
       <label>Correo (con él entra a pagar)<input type="email" required {...campo('email')} /></label>
       <label>Teléfono (recordatorios por WhatsApp)<input type="tel" placeholder="+56 9 ..." {...campo('telefono')} /></label>

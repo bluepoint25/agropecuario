@@ -122,7 +122,7 @@ export default function AgentePanel({ usuario, onCerrar }) {
         <div ref={fin} />
       </div>
 
-      <form className="agente-entrada" onSubmit={(e) => { e.preventDefault(); enviar(texto); }}>
+      <form noValidate className="agente-entrada" onSubmit={(e) => { e.preventDefault(); enviar(texto); }}>
         <textarea
           rows={2}
           value={texto}

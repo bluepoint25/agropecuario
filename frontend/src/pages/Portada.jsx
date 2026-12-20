@@ -1,238 +1,217 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icono from '../components/Icono.jsx';
 import './portada.css';
 
-// Portada pública: qué es PostLlave y acceso a la demo (sin datos reales de incidencias)
+// Lo que Llavi va contando mientras la persona baja por la página
+const PARADAS = [
+  {
+    icono: 'device-mobile',
+    titulo: 'Reportas con una foto',
+    texto: 'Desde el celular cuentas qué falla y adjuntas una foto. No hay que llamar ni llenar planillas.',
+    dice: 'Cuéntame qué falla y mándame una foto. Con eso parto.',
+  },
+  {
+    icono: 'documentation',
+    titulo: 'Reviso tu garantía y el manual',
+    texto: 'Busco en el manual de tu vivienda, veo si la garantía sigue vigente y propongo quién lo repara. Siempre digo de dónde saqué la respuesta.',
+    dice: 'Leo el manual de tu casa y reviso los plazos de garantía: 3, 5 o 10 años.',
+  },
+  {
+    icono: 'teams',
+    titulo: 'Lo delicado lo decide una persona',
+    texto: 'Grietas de estructura, garantías vencidas o reparaciones caras pasan siempre por el equipo de postventa. Cada corrección que hacen me enseña.',
+    dice: 'Si es una grieta o un arreglo caro, no decido yo: se lo paso a postventa.',
+  },
+  {
+    icono: 'calendar',
+    titulo: 'El maestro llega y cierra con foto',
+    texto: 'Agendo la visita en un horario libre del maestro, te aviso por WhatsApp o correo y el trabajo se cierra con una foto.',
+    dice: 'Te aviso la hora de la visita y te confirmo cuando quede listo.',
+  },
+  {
+    icono: 'notifications',
+    titulo: 'Y te aviso antes de que falle',
+    texto: 'Cada mañana a las 8:00 reviso garantías por vencer, mantenciones que tocan y sensores. Tres días de humedad alta se vuelven una alerta.',
+    dice: 'Cada mañana reviso tu casa para avisarte antes de que algo falle.',
+    grafico: true,
+  },
+];
+
 export default function Portada() {
-  const Cta = ({ className = 'boton', children = 'Ver la demo' }) => <Link className={className} to="/entrar">{children}</Link>;
+  const [activa, setActiva] = useState(-1);
+  const recorrido = useRef(null);
+  const guia = useRef(null);
+
+  // Llavi cambia lo que dice según la parada que está a la vista
+  useEffect(() => {
+    const paradas = [...recorrido.current.querySelectorAll('.parada')];
+    const obs = new IntersectionObserver(
+      (entradas) => entradas.forEach((e) => e.isIntersecting && setActiva(Number(e.target.dataset.i))),
+      { rootMargin: '-45% 0px -45% 0px' },
+    );
+    paradas.forEach((p) => obs.observe(p));
+    return () => obs.disconnect();
+  }, []);
+
+  // Avance del líquido y leve giro de Llavi hacia el puntero (solo transform: corre en la GPU)
+  useEffect(() => {
+    const reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cuadro = 0;
+    const alBajar = () => {
+      cancelAnimationFrame(cuadro);
+      cuadro = requestAnimationFrame(() => {
+        if (!recorrido.current) return;
+        const r = recorrido.current.getBoundingClientRect();
+        const avance = Math.min(1, Math.max(0, (window.innerHeight * 0.5 - r.top) / r.height));
+        recorrido.current.style.setProperty('--avance', avance.toFixed(3));
+      });
+    };
+    const alMover = (e) => {
+      if (reducir || !guia.current) return;
+      const x = e.clientX / window.innerWidth - 0.5;
+      const y = e.clientY / window.innerHeight - 0.5;
+      guia.current.style.setProperty('--mirar-x', `${(x * 10).toFixed(1)}deg`);
+      guia.current.style.setProperty('--mirar-y', `${(y * -6).toFixed(1)}deg`);
+    };
+    alBajar();
+    window.addEventListener('scroll', alBajar, { passive: true });
+    window.addEventListener('pointermove', alMover, { passive: true });
+    return () => {
+      cancelAnimationFrame(cuadro);
+      window.removeEventListener('scroll', alBajar);
+      window.removeEventListener('pointermove', alMover);
+    };
+  }, []);
+
+  const dice = activa < 0 ? 'Baja conmigo, te muestro cómo trabajo.' : PARADAS[activa].dice;
 
   return (
     <div className="portada">
       <header className="portada-barra">
-        <img className="portada-logo" src="/logo-postllave.png" alt="PostLlave" width="132" height="55" />
-        <nav>
-          <a href="#como-funciona">Cómo funciona</a>
-          <a href="#predictivo">Predictivo</a>
-          <a href="#para-quien">Para quién</a>
-        </nav>
-        <Cta className="boton claro">Entrar</Cta>
+        <Link to="/" aria-label="PostLlave, inicio"><img className="portada-logo" src="/logo-libre.png" alt="PostLlave" width="120" height="50" /></Link>
+        <Link className="boton entrar" to="/entrar"><Icono nombre="user" tamano={16} />Entrar</Link>
       </header>
 
       <section className="heroe">
-        <Edificio />
+        <Liquido />
         <div className="heroe-texto">
-          <span className="ceja">Asistente de postventa para inmobiliarias</span>
-          <h1>Tu casa nueva, atendida antes de que falle</h1>
+          <h1>
+            <span>Tu casa nueva,</span>
+            <span>atendida antes</span>
+            <span>de que falle</span>
+          </h1>
           <p>
-            Reportas el problema con una foto y PostLlave revisa tu garantía, busca el maestro adecuado y te
-            agenda la visita. Si el caso es delicado, lo decide una persona de postventa.
+            PostLlave es el asistente de postventa de tu inmobiliaria. Recibe tus reclamos, revisa la garantía, agenda al
+            maestro y te avisa antes de que algo se eche a perder.
           </p>
-          <div className="acciones">
-            <Cta className="boton oscuro">Probar la demo</Cta>
-            <a className="boton fantasma" href="#como-funciona">Cómo funciona</a>
+          <a className="bajar" href="#recorrido">
+            <span>Baja para conocer a Llavi</span>
+            <span className="bajar-flecha" aria-hidden="true" />
+          </a>
+        </div>
+        <div className="heroe-robot" aria-hidden="true">
+          <span className="heroe-sombra" />
+          <span className="heroe-hola">¡Hola! Soy Llavi</span>
+          <img src="/llavi-libre.png" alt="" width="190" height="287" />
+        </div>
+      </section>
+
+      <section className="recorrido" id="recorrido" ref={recorrido} data-activa={activa}>
+        <div className="guia" ref={guia}>
+          <div className="globo" aria-live="polite" key={activa}>{dice}</div>
+          <img className="guia-robot" src="/llavi-libre.png" alt="Llavi, el asistente de PostLlave" width="150" height="227" />
+          <div className="guia-pasos" aria-hidden="true">
+            {PARADAS.map((p, i) => <span key={p.titulo} className={i <= activa ? 'hecho' : ''} />)}
           </div>
         </div>
-      </section>
 
-      <section className="cifras">
-        <Cifra icono="shield" valor="3·5·10" sufijo="años" texto="Plazos de garantía calculados por vivienda desde la recepción" />
-        <Cifra icono="documentation" valor="1" sufijo="cita" texto="Del manual de la vivienda en cada respuesta del asistente" />
-        <Cifra icono="user-multi" valor="4" sufijo="partes" texto="Postventa, propietario, arrendatario y maestro, cada uno ve solo lo suyo" />
-        <Cifra icono="time" valor="24/7" texto="Todos los días a las 8:00 revisa garantías, cobros y alertas" />
-      </section>
+        <div className="tubo" aria-hidden="true"><span className="tubo-liquido" /></div>
 
-      <section className="oscuro" id="como-funciona">
-        <div className="seccion-cabecera">
-          <span className="ceja">Cómo funciona</span>
-          <h2>Del reclamo a la reparación, sin llamadas ni planillas</h2>
-        </div>
-        <ol className="pasos">
-          <Paso icono="device-mobile" n="01" titulo="El propietario reporta">
-            Cuenta qué falla y adjunta una foto, desde el celular.
-          </Paso>
-          <Paso icono="speech" n="02" titulo="El asistente lo revisa">
-            Mira la foto, busca en el manual de la vivienda y propone quién lo repara y cuándo, citando la fuente.
-          </Paso>
-          <Paso icono="flowchart" n="03" titulo="Una persona decide lo delicado">
-            Grietas de estructura, garantías vencidas o reparaciones caras pasan siempre por postventa.
-          </Paso>
-          <Paso icono="ok-sign" n="04" titulo="Se ejecuta y se cierra">
-            El maestro llega a la hora agendada y cierra el trabajo con una foto. Al propietario le llega el aviso.
-          </Paso>
+        <ol className="paradas">
+          {PARADAS.map((p, i) => (
+            <li key={p.titulo} className={`parada${i === activa ? ' activa' : ''}`} data-i={i}>
+              <span className="parada-icono"><Icono nombre={p.icono} tamano={24} /></span>
+              <h2>{p.titulo}</h2>
+              <p>{p.texto}</p>
+              {p.grafico && <GraficoHumedad />}
+            </li>
+          ))}
         </ol>
       </section>
 
-      <section className="dividida" id="predictivo">
-        <div>
-          <span className="ceja">Mantenimiento predictivo</span>
-          <h2>Avisa antes de que el problema llegue como reclamo</h2>
-          <p>
-            Cada día el asistente revisa garantías por vencer, mantenciones que tocan y lecturas de sensores. Tres días de
-            humedad sobre el umbral se convierten en una alerta con su posible causa.
-          </p>
-          <ul className="lista-check">
-            <li><Icono nombre="shield" />Garantías que vencen en menos de 30 días</li>
-            <li><Icono nombre="wrench" />Mantenciones del propietario según cada equipo</li>
-            <li><Icono nombre="notifications" />Sensores fuera de rango, con severidad</li>
+      <section className="cierre">
+        <img src="/llavi-libre.png" alt="" width="110" height="166" />
+        <h2>Entra con el correo que te dio tu inmobiliaria</h2>
+        <p>Propietarios, arrendatarios, maestros y el equipo de postventa usan la misma plataforma. Cada uno ve solo lo suyo.</p>
+        <Link className="boton claro" to="/entrar">Entrar a PostLlave</Link>
+      </section>
+
+      <Pie />
+    </div>
+  );
+}
+
+// Toda la información vive al pie: quién lo usa, cómo trabaja el asistente y qué necesita
+function Pie() {
+  return (
+    <footer className="pie">
+      <div className="pie-marca">
+        <img src="/logo-libre.png" alt="PostLlave" width="150" height="62" />
+        <p>Asistente de postventa y mantención para inmobiliarias. Hackathon CCHC 2026, desafío Agentes para la cadena de valor.</p>
+      </div>
+
+      <div className="pie-columnas">
+        <section>
+          <h2>Quién lo usa</h2>
+          <ul>
+            <li><Icono nombre="office-branch" /><span><strong>Inmobiliaria:</strong> ve lo que el asistente resolvió y lo que espera su decisión.</span></li>
+            <li><Icono nombre="wrench" /><span><strong>Constructora y maestros:</strong> reciben la visita con diagnóstico, dirección y horario.</span></li>
+            <li><Icono nombre="home" /><span><strong>Propietario:</strong> ve sus garantías, reporta en un minuto y sigue sus arriendos.</span></li>
+            <li><Icono nombre="user" /><span><strong>Arrendatario:</strong> paga el arriendo y avisa fallas sin pasar por el dueño.</span></li>
           </ul>
-        </div>
-        <GraficoHumedad />
-      </section>
+        </section>
 
-      <section className="para-quien" id="para-quien">
-        <div className="seccion-cabecera">
-          <span className="ceja">Para quién</span>
-          <h2>Una sola vista para toda la cadena</h2>
-        </div>
-        <div className="tarjetas-rol">
-          <Rol icono="office-branch" titulo="Inmobiliaria" texto="Ve lo que el asistente resolvió solo y lo que espera su decisión. Cada corrección le enseña." />
-          <Rol icono="wrench" titulo="Constructora y subcontratistas" texto="Visitas con el diagnóstico listo, dirección y horario. Cierre con foto desde el celular." />
-          <Rol icono="home" titulo="Propietario" texto="Garantías vigentes, reporte en un minuto, visita agendada y el estado de sus arriendos." />
-        </div>
-      </section>
+        <section>
+          <h2>Cómo trabaja el asistente</h2>
+          <ul>
+            <li><Icono nombre="user-multi" /><span><strong>Está a cargo de postventa.</strong> El equipo de la inmobiliaria define sus reglas y responde por él.</span></li>
+            <li><Icono nombre="time" /><span><strong>Actúa</strong> con cada reclamo nuevo, cada mañana a las 8:00 y cada hora hábil para cerrar visitas.</span></li>
+            <li><Icono nombre="shield" /><span><strong>Llega solo hasta</strong> lo simple y barato. Estructura, garantías vencidas y montos altos los aprueba una persona.</span></li>
+            <li><Icono nombre="gear" /><span><strong>Se corrige</strong> desde la bandeja: cada decisión cambiada queda guardada y ajusta sus próximas propuestas.</span></li>
+          </ul>
+        </section>
 
-      <section className="pila-tecnica">
-        <span className="ceja">Construido con</span>
-        <ul>
-          <li>React + Vite</li><li>Java · Javalin</li><li>Supabase · Postgres</li><li>Vercel</li><li>Ruby · RubyLLM</li><li>Gemini</li>
-        </ul>
-      </section>
+        <section>
+          <h2>Qué necesita una empresa</h2>
+          <ul>
+            <li><Icono nombre="file" /><span>El manual de cada vivienda y su fecha de recepción.</span></li>
+            <li><Icono nombre="teams" /><span>Los maestros con su especialidad y horario.</span></li>
+            <li><Icono nombre="speech" /><span>Correo y WhatsApp para los avisos.</span></li>
+            <li><Icono nombre="chart" /><span>Datos públicos de permisos de edificación y valor de la UF.</span></li>
+          </ul>
+        </section>
+      </div>
 
-      <section className="cierre-cta">
-        <img className="cierre-robot" src="/llavi.png" alt="" width="120" height="168" />
-        <h2>Pruébalo como propietario, postventa o maestro</h2>
-        <Cta className="boton claro">Entrar a la demo</Cta>
-      </section>
+      <div className="pie-base">
+        <span>Hecho con React, Java, Ruby, Supabase y Gemini. Desplegado en Vercel.</span>
+        <Link to="/entrar">Entrar</Link>
+      </div>
+    </footer>
+  );
+}
 
-      <footer className="portada-pie">
-        <img className="portada-logo" src="/logo-postllave.png" alt="PostLlave" width="110" height="46" />
-        <span>Hackathon CCHC 2026 · Agentes para la cadena de valor</span>
-      </footer>
+// Fondo líquido: manchas de la paleta que cambian de forma lentamente (sin filtros caros)
+function Liquido() {
+  return (
+    <div className="liquido" aria-hidden="true">
+      <span className="gota gota-violeta" />
+      <span className="gota gota-magenta" />
+      <span className="gota gota-naranja" />
+      <svg className="ola" viewBox="0 0 1440 120" preserveAspectRatio="none">
+        <path d="M0,64 C240,112 480,16 720,56 C960,96 1200,24 1440,60 L1440,120 L0,120 Z" />
+      </svg>
     </div>
-  );
-}
-
-function Cifra({ icono, valor, sufijo, texto }) {
-  return (
-    <div className="cifra">
-      <Icono nombre={icono} tamano={20} />
-      <span className="cifra-valor">
-        {valor}
-        {sufijo && <small>{sufijo}</small>}
-      </span>
-      <span className="cifra-texto">{texto}</span>
-    </div>
-  );
-}
-
-function Paso({ icono, n, titulo, children }) {
-  return (
-    <li className="paso">
-      <span className="paso-n"><Icono nombre={icono} tamano={20} />{n}</span>
-      <h3>{titulo}</h3>
-      <p>{children}</p>
-    </li>
-  );
-}
-
-function Rol({ icono, titulo, texto }) {
-  return (
-    <article className="rol">
-      <Icono nombre={icono} tamano={24} />
-      <h3>{titulo}</h3>
-      <p>{texto}</p>
-    </article>
-  );
-}
-
-// Torre celeste cristal puramente decorativa: una sola ventana transiciona entre rojo, ámbar y verde
-const VENTANA_DECORATIVA = { lado: 'der', col: 2, fila: 10 };
-
-function Edificio() {
-  const pisos = Array.from({ length: 22 }, (_, i) => 40 + i * 30);
-  const anchoDer = 190 / 6;
-  const colIzq = Array.from({ length: 6 }, (_, i) => 120 + (i + 1) * 30);
-  const colDer = Array.from({ length: 5 }, (_, i) => 330 + (i + 1) * anchoDer);
-  const yIzq = (x) => 120 - ((x - 120) * 60) / 210;
-  const yDer = (x) => 60 + ((x - 330) * 80) / 190;
-
-  const celda = ({ lado, col, fila }) => {
-    const k0 = 40 + fila * 30;
-    const k1 = k0 + 30;
-    if (lado === 'izq') {
-      const x0 = 120 + col * 30;
-      const x1 = x0 + 30;
-      return {
-        points: `${x0},${yIzq(x0) + k0} ${x1},${yIzq(x1) + k0} ${x1},${yIzq(x1) + k1} ${x0},${yIzq(x0) + k1}`,
-        cx: (x0 + x1) / 2,
-        cy: (yIzq(x0) + yIzq(x1)) / 2 + k0 + 15,
-      };
-    }
-    const x0 = 330 + col * anchoDer;
-    const x1 = x0 + anchoDer;
-    return {
-      points: `${x0},${yDer(x0) + k0} ${x1},${yDer(x1) + k0} ${x1},${yDer(x1) + k1} ${x0},${yDer(x0) + k1}`,
-      cx: (x0 + x1) / 2,
-      cy: (yDer(x0) + yDer(x1)) / 2 + k0 + 15,
-    };
-  };
-
-  const ventana = celda(VENTANA_DECORATIVA);
-
-  return (
-    <svg className="edificio" viewBox="0 0 600 760" aria-hidden="true" preserveAspectRatio="xMaxYMax slice">
-      <defs>
-        <linearGradient id="vidrioIzq" x1="0" y1="0" x2="0.8" y2="1">
-          <stop offset="0%" stopColor="#DCEFF9" />
-          <stop offset="52%" stopColor="#A6D4EB" />
-          <stop offset="100%" stopColor="#77B4D6" />
-        </linearGradient>
-        <linearGradient id="vidrioDer" x1="0" y1="0" x2="0.2" y2="1">
-          <stop offset="0%" stopColor="#89C0DE" />
-          <stop offset="55%" stopColor="#5895BC" />
-          <stop offset="100%" stopColor="#3B769E" />
-        </linearGradient>
-        <linearGradient id="reflejoVidrio" x1="0" y1="0" x2="1" y2="0.6">
-          <stop offset="0%" stopColor="white" stopOpacity="0.38" />
-          <stop offset="100%" stopColor="white" stopOpacity="0" />
-        </linearGradient>
-        <clipPath id="clipIzq">
-          <polygon points="120,760 120,120 330,60 330,760" />
-        </clipPath>
-        <clipPath id="clipDer">
-          <polygon points="330,60 520,140 520,760 330,760" />
-        </clipPath>
-      </defs>
-
-      <polygon points="120,760 120,120 330,60 330,760" className="cara-izq" />
-      <polygon points="330,60 520,140 520,760 330,760" className="cara-der" />
-
-      <g clipPath="url(#clipIzq)">
-        <polygon points="110,360 340,180 340,290 110,470" className="reflejo-banda" />
-        <polygon points="110,560 340,390 340,445 110,615" className="reflejo-banda" opacity="0.65" />
-      </g>
-      <g clipPath="url(#clipDer)">
-        <polygon points="320,250 530,110 530,210 320,350" className="reflejo-banda" opacity="0.5" />
-        <polygon points="320,510 530,380 530,450 320,580" className="reflejo-banda" opacity="0.35" />
-      </g>
-
-      <g className="lineas-izq">
-        {pisos.map((k) => <line key={`pi-${k}`} x1="120" y1={120 + k} x2="330" y2={60 + k} />)}
-        {colIzq.map((x) => <line key={`ci-${x}`} x1={x} y1={yIzq(x)} x2={x} y2="760" />)}
-      </g>
-      <g className="lineas-der">
-        {pisos.map((k) => <line key={`pd-${k}`} x1="330" y1={60 + k} x2="520" y2={140 + k} />)}
-        {colDer.map((x) => <line key={`cd-${x}`} x1={x} y1={yDer(x)} x2={x} y2="760" />)}
-      </g>
-
-      <line x1="330" y1="60" x2="330" y2="760" className="arista-central" />
-      <polygon points="120,760 120,120 330,60 520,140 520,760" className="borde-torre" />
-
-      <g>
-        <polygon points={ventana.points} className="ventana-alerta" />
-        <circle cx={ventana.cx} cy={ventana.cy} r="18" className="pulso" />
-      </g>
-    </svg>
   );
 }
 
@@ -244,17 +223,21 @@ function GraficoHumedad() {
   return (
     <figure className="grafico-portada">
       <svg viewBox="0 0 520 280" role="img" aria-label="Humedad del baño en los últimos 7 días, sobre el umbral desde el tercer día">
+        <defs>
+          <linearGradient id="relleno-humedad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#c6007e" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#9b26b6" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         <line x1="30" x2="500" y1={y(70)} y2={y(70)} className="umbral" />
         <text x="30" y={y(70) - 8} className="etiqueta">umbral 70%</text>
-        <path d={`${ruta} L${x(6)},250 L${x(0)},250 Z`} className="area" />
+        <path d={`${ruta} L${x(6)},250 L${x(0)},250 Z`} fill="url(#relleno-humedad)" />
         <path d={ruta} className="linea" />
         {valores.map((v, i) => (
           <circle key={i} cx={x(i)} cy={y(v)} r="5" className={v > 70 ? 'punto fuera' : 'punto'} />
         ))}
       </svg>
-      <figcaption>
-        <strong>84%</strong> humedad del baño · Torre A 302 · <span className="insignia mal">crítica</span>
-      </figcaption>
+      <figcaption><strong>84%</strong> de humedad en el baño de la Torre A, depto. 302. Alerta enviada a postventa.</figcaption>
     </figure>
   );
 }

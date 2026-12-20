@@ -21,7 +21,7 @@ export default function ConfigAgente() {
     <Pagina titulo="Reglas de aprobación" subtitulo="Hasta dónde decide solo el asistente. Estas reglas son fijas: el asistente no se las puede saltar.">
       <Estado cargando={cargando} error={error}>
         {form && (
-          <form
+          <form noValidate
             className="formulario ancho"
             onSubmit={async (e) => {
               e.preventDefault();

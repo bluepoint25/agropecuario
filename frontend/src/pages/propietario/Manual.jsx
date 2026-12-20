@@ -21,7 +21,7 @@ export default function Manual() {
 
   return (
     <Pagina titulo="Manual y garantías" subtitulo="Busca en el manual del propietario de tu proyecto.">
-      <form className="buscador" onSubmit={buscar}>
+      <form noValidate className="buscador" onSubmit={buscar}>
         <input placeholder="Ej.: hongos en el baño, calefont, sellos de silicona" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="boton">Buscar</button>
       </form>

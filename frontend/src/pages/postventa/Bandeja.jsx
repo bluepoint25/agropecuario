@@ -119,7 +119,7 @@ function TarjetaDecision({ d, alCambiar }) {
       )}
 
       {corrigiendo && (
-        <form
+        <form noValidate
           className="formulario"
           onSubmit={(e) => {
             e.preventDefault();

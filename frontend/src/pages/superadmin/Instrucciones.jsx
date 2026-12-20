@@ -34,7 +34,7 @@ export default function Instrucciones() {
       subtitulo="Cómo debe comportarse el asistente al clasificar reclamos y redactar respuestas. Se suma a sus reglas de seguridad, que no se pueden desactivar desde aquí."
     >
       <Tarjeta>
-        <form className="formulario" onSubmit={guardar}>
+        <form noValidate className="formulario" onSubmit={guardar}>
           <label>
             Prompt del asistente
             <textarea

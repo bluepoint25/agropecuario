@@ -49,11 +49,44 @@ public final class App {
 
     static final class Falla extends RuntimeException {
         final int estado;
+        final List<String> campos;
 
         Falla(int estado, String mensaje) {
+            this(estado, mensaje, List.of());
+        }
+
+        Falla(int estado, String mensaje, List<String> campos) {
             super(mensaje);
             this.estado = estado;
+            this.campos = campos;
         }
+    }
+
+    /** Nombre legible de cada campo: es lo que ve la persona en el aviso de datos faltantes. */
+    static final Map<String, String> NOMBRE_CAMPO = Map.ofEntries(
+            Map.entry("email", "Correo"), Map.entry("clave", "Contraseña"), Map.entry("nombre", "Nombre"),
+            Map.entry("telefono", "Teléfono"), Map.entry("descripcion", "Descripción del problema"), Map.entry("rol", "Qué hace"),
+            Map.entry("direccion", "Dirección"), Map.entry("unidad", "Casa o departamento"), Map.entry("fecha", "Fecha"),
+            Map.entry("hora", "Hora"), Map.entry("maestroId", "Maestro"), Map.entry("motivo", "Motivo"),
+            Map.entry("montoUf", "Monto en UF"), Map.entry("token", "Enlace de recuperación"), Map.entry("categoria", "Categoría"),
+            Map.entry("responsable", "Responsable"), Map.entry("viviendaId", "Vivienda"));
+
+    static String nombreCampo(String campo) {
+        return NOMBRE_CAMPO.getOrDefault(campo, campo);
+    }
+
+    /** Revisa todos los campos obligatorios de una vez y avisa cuáles faltan. */
+    static void exigir(Map<String, Object> b, String... campos) {
+        List<String> faltan = new ArrayList<>();
+        for (String c : campos) {
+            Object v = b.get(c);
+            if (v == null || (v instanceof String s && s.isBlank())) faltan.add(c);
+        }
+        if (faltan.isEmpty()) return;
+        List<String> nombres = faltan.stream().map(App::nombreCampo).toList();
+        String lista = nombres.size() == 1 ? nombres.get(0)
+                : String.join(", ", nombres.subList(0, nombres.size() - 1)) + " y " + nombres.get(nombres.size() - 1);
+        throw new Falla(400, (faltan.size() == 1 ? "Falta completar: " : "Faltan por completar: ") + lista, faltan);
     }
 
     private static final Set<String> DECISION_FINAL = Set.of("automatica", "aprobada", "corregida");
@@ -105,7 +138,8 @@ public final class App {
             c.http.defaultContentType = "application/json";
         });
 
-        app.exception(Falla.class, (e, ctx) -> ctx.status(e.estado).json(Map.of("error", e.getMessage())));
+        app.exception(Falla.class, (e, ctx) -> ctx.status(e.estado).json(e.campos.isEmpty()
+                ? Map.of("error", e.getMessage()) : Map.of("error", e.getMessage(), "campos", e.campos)));
         app.exception(Exception.class, (e, ctx) -> {
             e.printStackTrace();
             ctx.status(500).json(Map.of("error", "Error interno"));
@@ -119,6 +153,7 @@ public final class App {
         Map<String, String> env = System.getenv();
         Calendario cal = new Calendario(db);
         Avisos avisos = new Avisos(db, json, env);
+        cuentas.usarAvisos(avisos);
         arriendos = new Arriendos(db, json, avisos, cuentas, env);
         agenda = new Agenda(db, cal, avisos);
         datos = new DatosPublicos(db, json, arriendos, env);
@@ -294,7 +329,8 @@ public final class App {
     private void autenticar(Context ctx) {
         String path = ctx.path();
         if (path.equals("/api/salud") || path.startsWith("/api/demo/") || path.equals("/api/cuentas/entrar")
-                || path.equals("/api/cuentas/registro") || path.startsWith("/api/twilio/") || path.equals("/api/pagos/mercadopago")) return;
+                || path.equals("/api/cuentas/registro") || path.equals("/api/cuentas/recuperar")
+                || path.equals("/api/cuentas/restablecer") || path.startsWith("/api/twilio/") || path.equals("/api/pagos/mercadopago")) return;
         if (path.startsWith("/api/tareas/")) {
             // Sin CRON_SECRET configurado las tareas no se pueden llamar desde afuera
             String auth = ctx.header("Authorization");
@@ -910,7 +946,7 @@ public final class App {
     static String texto(Map<String, Object> b, String campo, boolean requerido) {
         Object v = b.get(campo);
         if (v == null || (v instanceof String s && s.isBlank())) {
-            if (requerido) throw new Falla(400, "Falta " + campo);
+            if (requerido) throw new Falla(400, "Falta completar: " + nombreCampo(campo), List.of(campo));
             return null;
         }
         return v.toString().trim();
@@ -918,7 +954,7 @@ public final class App {
 
     static double numero(Map<String, Object> b, String campo) {
         if (b.get(campo) instanceof Number n) return n.doubleValue();
-        throw new Falla(400, "Falta " + campo);
+        throw new Falla(400, "Falta completar: " + nombreCampo(campo), List.of(campo));
     }
 
     private static int limite(String v, int defecto) {

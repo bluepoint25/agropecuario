@@ -99,7 +99,7 @@ final class Avisos {
                 detalle = "Correo de una cuenta de demostración: aviso simulado";
             } else if ("email".equals(canal) && correoListo()) {
                 proveedor = "resend";
-                ref = correo(destino, asunto == null ? "Garantía Viva" : asunto, mensaje);
+                ref = correo(destino, asunto == null ? "PostLlave" : asunto, mensaje);
                 estado = "enviada";
             }
         } catch (Exception e) {
@@ -111,6 +111,35 @@ final class Avisos {
                 + " ref_externa, detalle, visita_id, cobro_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id",
                 canal, enmascarar(destino), usuarioId, asunto, mensaje, estado, proveedor, ref, detalle, visitaId, cobroId);
         return (String) n.get("id");
+    }
+
+    /**
+     * Correo con el enlace para crear una contraseña nueva. El registro de avisos guarda
+     * un texto sin el enlace: quien vea "Mensajes enviados" no puede usarlo.
+     */
+    void enlaceRecuperacion(String usuarioId, String email, String token) {
+        String enlace = urlPublica + "/restablecer?token=" + token;
+        String texto = "Hola. Pediste crear una contraseña nueva para PostLlave.\n\nEntra a este enlace (vence en 30 minutos):\n"
+                + enlace + "\n\nSi no fuiste tú, ignora este correo: tu contraseña actual sigue funcionando.";
+        String estado = "simulada";
+        String proveedor = null;
+        String ref = null;
+        String detalle = null;
+        try {
+            if (correoDemo(email)) {
+                detalle = "Correo de una cuenta de demostración: aviso simulado";
+            } else if (correoListo()) {
+                proveedor = "resend";
+                ref = correo(email, "Crea tu contraseña nueva de PostLlave", texto);
+                estado = "enviada";
+            }
+        } catch (Exception e) {
+            estado = "fallida";
+            detalle = e.getMessage();
+        }
+        db.uno("insert into notificaciones (canal, destino, usuario_id, asunto, mensaje, estado, proveedor, ref_externa, detalle)"
+                + " values ('email', ?, ?, 'Recuperar contraseña', 'Enlace para crear una contraseña nueva (oculto)', ?, ?, ?, ?) returning id",
+                enmascarar(email), usuarioId, estado, proveedor, ref, detalle);
     }
 
     /**
