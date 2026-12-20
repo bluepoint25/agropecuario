@@ -782,6 +782,9 @@ public final class App {
         if ("cerrada".equals(estado) && fotoCierre == null) throw new Falla(400, "Adjunta una foto del trabajo terminado", List.of("fotoCierreKey"));
         if (fotoCierre != null && !fotoCierre.startsWith("solicitudes/")) throw new Falla(400, "fotoCierreKey inválida");
         db.tx(() -> {
+            // Igual que crearOrden y Agenda: solicitud antes de orden, para evitar ciclos.
+            db.uno("select s.id from solicitudes s join ordenes o on o.solicitud_id = s.id"
+                    + " where o.id = ? and (?::text is null or o.responsable = ?) for update of s", id, resp, resp);
             Map<String, Object> o = db.uno("select id, solicitud_id, responsable from ordenes where id = ? for update", id);
             if (o == null || (resp != null && !resp.equals(o.get("responsable")))) throw new Falla(404, "Orden no encontrada");
             if ("cerrada".equals(estado) && db.uno("select id from ordenes o where id = ? and o.estado = 'agendada' and " + VISITA_INICIADA,
