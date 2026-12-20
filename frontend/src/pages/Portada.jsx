@@ -2,33 +2,33 @@ import { Link } from 'react-router-dom';
 import Icono from '../components/Icono.jsx';
 import './portada.css';
 
-// Portada pública: qué es Garantía Viva y acceso a la demo (sin datos reales de incidencias)
+// Portada pública: qué es PostLlave y acceso a la demo (sin datos reales de incidencias)
 export default function Portada() {
   const Cta = ({ className = 'boton', children = 'Ver la demo' }) => <Link className={className} to="/entrar">{children}</Link>;
 
   return (
     <div className="portada">
       <header className="portada-barra">
-        <span className="marca-texto">Garantía Viva</span>
+        <img className="portada-logo" src="/logo-postllave.png" alt="PostLlave" width="132" height="55" />
         <nav>
           <a href="#como-funciona">Cómo funciona</a>
           <a href="#predictivo">Predictivo</a>
           <a href="#para-quien">Para quién</a>
         </nav>
-        <Cta className="boton oscuro" />
+        <Cta className="boton claro">Entrar</Cta>
       </header>
 
       <section className="heroe">
         <Edificio />
         <div className="heroe-texto">
-          <span className="ceja">Agente de postventa · Track 03 CCHC</span>
-          <h1>La postventa que se anticipa a las fallas</h1>
+          <span className="ceja">Asistente de postventa para inmobiliarias</span>
+          <h1>Tu casa nueva, atendida antes de que falle</h1>
           <p>
-            Cada reclamo se clasifica contra la garantía legal y el manual del propietario, se asigna al
-            responsable y se agenda. Una persona aprueba solo cuando importa.
+            Reportas el problema con una foto y PostLlave revisa tu garantía, busca el maestro adecuado y te
+            agenda la visita. Si el caso es delicado, lo decide una persona de postventa.
           </p>
           <div className="acciones">
-            <Cta className="boton oscuro" />
+            <Cta className="boton oscuro">Probar la demo</Cta>
             <a className="boton fantasma" href="#como-funciona">Cómo funciona</a>
           </div>
         </div>
@@ -36,28 +36,28 @@ export default function Portada() {
 
       <section className="cifras">
         <Cifra icono="shield" valor="3·5·10" sufijo="años" texto="Plazos de garantía calculados por vivienda desde la recepción" />
-        <Cifra icono="documentation" valor="1" sufijo="cita" texto="Del manual del propietario en cada decisión del agente" />
-        <Cifra icono="user-multi" valor="4" sufijo="roles" texto="Superadmin, admin, trabajador y cliente" />
-        <Cifra icono="time" valor="24/7" texto="Revisión diaria de garantías, mantenciones y sensores" />
+        <Cifra icono="documentation" valor="1" sufijo="cita" texto="Del manual de la vivienda en cada respuesta del asistente" />
+        <Cifra icono="user-multi" valor="4" sufijo="partes" texto="Postventa, propietario, arrendatario y maestro, cada uno ve solo lo suyo" />
+        <Cifra icono="time" valor="24/7" texto="Todos los días a las 8:00 revisa garantías, cobros y alertas" />
       </section>
 
       <section className="oscuro" id="como-funciona">
         <div className="seccion-cabecera">
           <span className="ceja">Cómo funciona</span>
-          <h2>Del reclamo a la orden cerrada, sin planillas</h2>
+          <h2>Del reclamo a la reparación, sin llamadas ni planillas</h2>
         </div>
         <ol className="pasos">
           <Paso icono="device-mobile" n="01" titulo="El propietario reporta">
-            Describe el problema y adjunta una foto desde su vivienda.
+            Cuenta qué falla y adjunta una foto, desde el celular.
           </Paso>
-          <Paso icono="speech" n="02" titulo="El agente clasifica">
-            Claude lee la foto, busca en el manual y propone categoría, responsable y fecha, con la cita que lo respalda.
+          <Paso icono="speech" n="02" titulo="El asistente lo revisa">
+            Mira la foto, busca en el manual de la vivienda y propone quién lo repara y cuándo, citando la fuente.
           </Paso>
-          <Paso icono="flowchart" n="03" titulo="Las reglas deciden">
-            Plazos legales y aprobación humana viven en código: estructura, rechazos o costos altos pasan por una persona.
+          <Paso icono="flowchart" n="03" titulo="Una persona decide lo delicado">
+            Grietas de estructura, garantías vencidas o reparaciones caras pasan siempre por postventa.
           </Paso>
           <Paso icono="ok-sign" n="04" titulo="Se ejecuta y se cierra">
-            La constructora o el subcontratista agenda la visita y cierra con foto de evidencia.
+            El maestro llega a la hora agendada y cierra el trabajo con una foto. Al propietario le llega el aviso.
           </Paso>
         </ol>
       </section>
@@ -67,7 +67,7 @@ export default function Portada() {
           <span className="ceja">Mantenimiento predictivo</span>
           <h2>Avisa antes de que el problema llegue como reclamo</h2>
           <p>
-            Cada día el agente revisa garantías por vencer, mantenciones que tocan y lecturas de sensores. Tres días de
+            Cada día el asistente revisa garantías por vencer, mantenciones que tocan y lecturas de sensores. Tres días de
             humedad sobre el umbral se convierten en una alerta con su posible causa.
           </p>
           <ul className="lista-check">
@@ -85,26 +85,27 @@ export default function Portada() {
           <h2>Una sola vista para toda la cadena</h2>
         </div>
         <div className="tarjetas-rol">
-          <Rol icono="office-branch" titulo="Inmobiliaria" texto="Bandeja con lo que el agente resolvió solo y lo que espera tu decisión. Corregir enseña al agente." />
-          <Rol icono="wrench" titulo="Constructora y subcontratistas" texto="Órdenes con diagnóstico, agenda de visitas y cierre con evidencia. Desempeño medido." />
-          <Rol icono="home" titulo="Propietario" texto="Garantías vigentes, reporte en un minuto, respuesta con la cita del manual y calendario de mantención." />
+          <Rol icono="office-branch" titulo="Inmobiliaria" texto="Ve lo que el asistente resolvió solo y lo que espera su decisión. Cada corrección le enseña." />
+          <Rol icono="wrench" titulo="Constructora y subcontratistas" texto="Visitas con el diagnóstico listo, dirección y horario. Cierre con foto desde el celular." />
+          <Rol icono="home" titulo="Propietario" texto="Garantías vigentes, reporte en un minuto, visita agendada y el estado de sus arriendos." />
         </div>
       </section>
 
       <section className="pila-tecnica">
         <span className="ceja">Construido con</span>
         <ul>
-          <li>React + Vite</li><li>Java · Javalin</li><li>Supabase · Postgres</li><li>Vercel</li><li>Ruby · RubyLLM</li><li>Claude · Anthropic</li>
+          <li>React + Vite</li><li>Java · Javalin</li><li>Supabase · Postgres</li><li>Vercel</li><li>Ruby · RubyLLM</li><li>Gemini</li>
         </ul>
       </section>
 
       <section className="cierre-cta">
-        <h2>Pruébalo con los cuatro roles</h2>
+        <img className="cierre-robot" src="/llavi.png" alt="" width="120" height="168" />
+        <h2>Pruébalo como propietario, postventa o maestro</h2>
         <Cta className="boton claro">Entrar a la demo</Cta>
       </section>
 
       <footer className="portada-pie">
-        <span className="marca-texto">Garantía Viva</span>
+        <img className="portada-logo" src="/logo-postllave.png" alt="PostLlave" width="110" height="46" />
         <span>Hackathon CCHC 2026 · Agentes para la cadena de valor</span>
       </footer>
     </div>

@@ -482,9 +482,35 @@ export async function mockFetch(method, path, body) {
     guardar(db);
     return res({ instrucciones: db.config.instrucciones });
   }
-  if (ruta === '/usuarios' && method === 'GET') {
+  // Cuentas: los cambios del admin (correo, teléfono, nombre, estado) y las cuentas nuevas viven en el navegador
+  const cuentas = () => JSON.parse(localStorage.getItem('agro.cuentas') || '{"editadas":{},"nuevas":[]}');
+  const listaCuentas = () => {
     const roles = JSON.parse(localStorage.getItem('agro.roles') || '{}');
-    return res(USUARIOS_DEMO.map((x) => ({ ...x, rol: roles[x.id] || x.rol })));
+    const c = cuentas();
+    return [...USUARIOS_DEMO.map((x) => ({ ...x, email: `${x.id.replace('u-', '')}@demo.cl` })), ...c.nuevas]
+      .map((x) => ({ ...x, ...(c.editadas[x.id] || {}), rol: roles[x.id] || x.rol }));
+  };
+  if (ruta === '/usuarios' && method === 'GET') return res(listaCuentas());
+  if (ruta === '/usuarios' && method === 'POST') {
+    const c = cuentas();
+    const email = (body.email || '').trim().toLowerCase();
+    if (listaCuentas().some((x) => x.email?.toLowerCase() === email)) throw new Error('Ese correo ya está registrado');
+    const { clave, ...datos } = body;
+    const nueva = { ...datos, email, id: `usr-${Date.now()}`, activo: true, conClave: Boolean(clave) };
+    c.nuevas.push(nueva);
+    localStorage.setItem('agro.cuentas', JSON.stringify(c));
+    return res(nueva);
+  }
+  if (seg[0] === 'usuarios' && seg.length === 2 && method === 'PATCH') {
+    const c = cuentas();
+    const { clave, ...cambios } = body;
+    if (cambios.email) {
+      cambios.email = cambios.email.trim().toLowerCase();
+      if (listaCuentas().some((x) => x.id !== seg[1] && x.email?.toLowerCase() === cambios.email)) throw new Error('Ese correo ya está registrado');
+    }
+    c.editadas[seg[1]] = { ...(c.editadas[seg[1]] || {}), ...cambios };
+    localStorage.setItem('agro.cuentas', JSON.stringify(c));
+    return res(listaCuentas().find((x) => x.id === seg[1]));
   }
   if (seg[0] === 'usuarios' && seg[2] === 'rol' && method === 'PUT') {
     const roles = JSON.parse(localStorage.getItem('agro.roles') || '{}');

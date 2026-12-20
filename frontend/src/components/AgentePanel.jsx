@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 
 const DESCRIPCION = {
-  superadmin: 'Define cómo se comporta. Lo que escribas en sus instrucciones se suma a sus reglas.',
-  admin: 'Clasifica los reclamos. El superadmin define su comportamiento; tú gestionas quién accede.',
-  trabajador: 'Pregúntale qué priorizar: ve la bandeja, las órdenes y las alertas con tus permisos.',
-  cliente: 'Cuéntale qué falla en tu vivienda: registra el reclamo, revisa tu garantía, agenda una visita y te dice cómo van tus arriendos.',
-  arrendatario: 'Cuéntale qué falla en la casa: registra el reclamo y agenda la visita. También te dice qué cuentas tienes pendientes.',
-  maestro: 'Pregúntale por tus visitas del día o por el manual de la vivienda antes de llegar.',
+  superadmin: 'Tú defines cómo trabajo: lo que escribas en mis instrucciones se suma a mis reglas.',
+  admin: 'Pregúntame por los indicadores o por el manual. Tú decides quién tiene acceso.',
+  trabajador: 'Pregúntame qué atender primero. Veo los reclamos, las visitas y las alertas que tú puedes ver.',
+  cliente: 'Hola, cuéntame qué falla en tu casa. Registro el reclamo, reviso tu garantía, te agendo una visita y te digo cómo van tus arriendos.',
+  arrendatario: 'Hola, cuéntame qué falla en la casa. Registro el reclamo y te agendo la visita. También te digo qué cuentas tienes pendientes.',
+  maestro: 'Pregúntame por tus visitas del día o por el manual de la vivienda antes de llegar.',
 };
 
 const SUGERENCIAS = {
@@ -38,7 +38,7 @@ const NOMBRE_HERRAMIENTA = {
   marcar_urgente: 'marcó urgente',
 };
 
-// Panel lateral del agente: conversación con Claude y sus herramientas, que
+// Panel lateral del asistente: conversación con Claude y sus herramientas, que
 // actúan con los permisos del rol de quien pregunta.
 export default function AgentePanel({ usuario, onCerrar }) {
   const clave = `agro.chat.${usuario.id}`;
@@ -65,7 +65,7 @@ export default function AgentePanel({ usuario, onCerrar }) {
       const r = await api.chatAgente(historial.map(({ rol, texto: t }) => ({ rol, texto: t })));
       setMensajes([...historial, { rol: 'agente', texto: r.texto, herramientas: r.herramientas || [] }]);
     } catch (e) {
-      setError(e.message || 'El agente no respondió');
+      setError(e.message || 'El asistente no respondió');
     } finally {
       setPensando(false);
     }
@@ -79,10 +79,11 @@ export default function AgentePanel({ usuario, onCerrar }) {
   }
 
   return (
-    <aside className="agente-lateral" aria-label="Agente de postventa">
+    <aside className="agente-lateral" aria-label="Asistente PostLlave">
       <header className="agente-cabecera">
-        <strong>Agente de postventa</strong>
-        <span className="agente-estado"><span className="agente-punto" aria-hidden="true" />Activo</span>
+        <img className="agente-avatar" src="/llavi-cara.png" alt="" width="32" height="32" />
+        <strong>Asistente</strong>
+        <span className="agente-estado"><span className="agente-punto" aria-hidden="true" />En línea</span>
         {mensajes.length > 0 && (
           <button className="agente-limpiar" onClick={() => setMensajes([])}>Nueva</button>
         )}
@@ -96,7 +97,7 @@ export default function AgentePanel({ usuario, onCerrar }) {
           <>
             <p className="agente-intro">{DESCRIPCION[usuario.rol]}</p>
             {usuario.rol === 'superadmin' && (
-              <Link className="agente-enlace" to="/instrucciones">Editar instrucciones del agente →</Link>
+              <Link className="agente-enlace" to="/instrucciones">Editar mis instrucciones</Link>
             )}
             <div className="agente-sugerencias">
               {(SUGERENCIAS[usuario.rol] || []).map((s) => (
@@ -116,7 +117,7 @@ export default function AgentePanel({ usuario, onCerrar }) {
             )}
           </div>
         ))}
-        {pensando && <div className="agente-msg agente pensando"><p>Revisando…</p></div>}
+        {pensando && <div className="agente-msg agente pensando"><p>Estoy revisando…</p></div>}
         {error && <p className="error-texto">{error}</p>}
         <div ref={fin} />
       </div>
@@ -128,8 +129,8 @@ export default function AgentePanel({ usuario, onCerrar }) {
           onChange={(e) => setTexto(e.target.value)}
           onKeyDown={alTeclear}
           maxLength={4000}
-          placeholder="Pregúntale al agente"
-          aria-label="Mensaje para el agente"
+          placeholder="Escríbele como a una persona"
+          aria-label="Mensaje para el asistente"
           disabled={pensando}
         />
         <button className="boton" type="submit" disabled={pensando || !texto.trim()}>Enviar</button>

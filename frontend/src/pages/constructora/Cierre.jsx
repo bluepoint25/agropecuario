@@ -7,7 +7,7 @@ export default function Cierre() {
   const { datos, error, cargando, recargar } = useCarga(() => api.ordenes({ estado: 'agendada' }));
 
   return (
-    <Pagina titulo="Cierre con evidencia" subtitulo="Sube la foto del trabajo terminado para cerrar la orden.">
+    <Pagina titulo="Cerrar un trabajo" subtitulo="Sube la foto del trabajo terminado para cerrar la orden.">
       <Estado cargando={cargando} error={error} vacio={datos?.length === 0 && 'No hay visitas por cerrar.'}>
         <div className="pila">
           {datos?.map((o) => <FormCierre key={o.id} o={o} alCerrar={recargar} />)}

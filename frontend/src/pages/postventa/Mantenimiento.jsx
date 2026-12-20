@@ -10,8 +10,8 @@ export default function Mantenimiento() {
 
   return (
     <Pagina
-      titulo="Mantenimiento predictivo"
-      subtitulo="Revisión diaria del agente: garantías por vencer, mantenciones que tocan y sensores fuera de rango (simulados)."
+      titulo="Alertas de mantención"
+      subtitulo="Revisión diaria del asistente: garantías por vencer, mantenciones que tocan y sensores fuera de rango (de ejemplo)."
     >
       <Estado cargando={cargando} error={error}>
         {datos && (

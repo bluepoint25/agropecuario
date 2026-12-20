@@ -9,10 +9,10 @@ export const config = {
 
 // Roles de negocio. La API mapea trabajador y cliente a sus permisos históricos.
 export const ROLES = {
-  superadmin: { etiqueta: 'Superadmin', descripcion: 'Configura el agente y su prompt' },
-  admin: { etiqueta: 'Admin', descripcion: 'Gestiona usuarios y roles' },
-  trabajador: { etiqueta: 'Trabajador', descripcion: 'Postventa, órdenes y finanzas' },
-  cliente: { etiqueta: 'Cliente', descripcion: 'Propietario: reclamos, agenda y arriendos' },
-  maestro: { etiqueta: 'Maestro', descripcion: 'Su agenda de visitas y disponibilidad' },
-  arrendatario: { etiqueta: 'Arrendatario', descripcion: 'Paga arriendo y cuentas, reporta fallas' },
+  superadmin: { etiqueta: 'Responsable del asistente', descripcion: 'Define cómo trabaja el asistente y quién aprueba' },
+  admin: { etiqueta: 'Administración', descripcion: 'Da acceso a las personas y revisa los cobros' },
+  trabajador: { etiqueta: 'Postventa', descripcion: 'Revisa reclamos, agenda visitas y ve los costos' },
+  cliente: { etiqueta: 'Propietario', descripcion: 'Reporta problemas de su casa y sigue sus arriendos' },
+  maestro: { etiqueta: 'Maestro', descripcion: 'Ve sus visitas del día y marca el trabajo hecho' },
+  arrendatario: { etiqueta: 'Arrendatario', descripcion: 'Paga el arriendo y las cuentas, y avisa fallas' },
 };

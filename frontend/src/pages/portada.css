@@ -1,10 +1,10 @@
 /* Portada: plana, sin recuadros, separada por líneas finas. Paleta gris fría + torre celeste cristal */
 .portada {
-  --p-carbon: #3A3F47;
-  --p-piedra: #68707C;
-  --p-lavanda: #CFD6DF;
-  --p-rubor: #EEF1F4;
-  --p-humo: #E5E9EF;
+  --p-carbon: #2d1b5c;
+  --p-piedra: #625b7c;
+  --p-lavanda: #e3dcf5;
+  --p-rubor: #f6f3fd;
+  --p-humo: #ece7f8;
   background: var(--p-rubor); color: var(--p-carbon);
 }
 .portada h1, .portada h2 { font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin: 0; color: var(--p-carbon); }
@@ -96,7 +96,7 @@ html:has(.portada) { scroll-behavior: smooth; scroll-padding-top: 60px; }
 .portada .boton.fantasma { background: transparent; color: var(--p-carbon); box-shadow: inset 0 0 0 1px var(--p-lavanda); }
 .portada .boton.claro { background: var(--p-rubor); color: var(--p-carbon); box-shadow: none; }
 @media (hover: hover) and (pointer: fine) {
-  .portada .boton.oscuro:hover { background: #2c3138; }
+  .portada .boton.oscuro:hover { background: #3a2672; }
   .portada .boton.fantasma:hover { background: var(--p-humo); }
   .portada .boton.claro:hover { background: white; }
 }
@@ -177,3 +177,13 @@ html:has(.portada) { scroll-behavior: smooth; scroll-padding-top: 60px; }
   .edificio { opacity: 0.35; width: 100vw; }
   .portada section { padding: 64px 20px; }
 }
+/* PostLlave: barra y pie en el morado del logo */
+.portada .portada-barra { background: #2d1b5c; border-bottom: 0; backdrop-filter: none; }
+.portada .portada-barra nav a { color: #d9d1f2; }
+@media (hover: hover) and (pointer: fine) { .portada .portada-barra nav a:hover { color: #fff; } }
+.portada-logo { display: block; height: 44px; width: auto; }
+.portada .heroe h1 { max-width: 14ch; }
+.cierre-robot { width: 112px; height: auto; border-radius: 20px; margin-bottom: 20px; }
+.portada .portada-pie { background: #2d1b5c; color: #d9d1f2; }
+.portada-barra > .boton { margin-left: auto; }
+.portada-barra nav + .boton { margin-left: 0; }

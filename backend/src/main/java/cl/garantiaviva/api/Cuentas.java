@@ -140,7 +140,7 @@ final class Cuentas {
         ctx.status(201).json(db.uno(SQL_USUARIO + " where id = ?", id));
     }
 
-    /** Editar teléfono, nombre, especialidad, estado o contraseña. Cada persona puede editar sus propios datos. */
+    /** Editar correo (solo admin), teléfono, nombre, especialidad, estado o contraseña. Cada persona puede editar sus propios datos. */
     private void editar(Context ctx) {
         Usuario actor = App.usuario(ctx);
         String id = ctx.pathParam("id");
@@ -157,6 +157,14 @@ final class Cuentas {
             String n = texto(b, "nombre", true);
             if (n.length() > 120) throw new Falla(400, "Nombre demasiado largo");
             db.ejecutar("update usuarios set nombre = ? where id = ?", n, id);
+        }
+        if (admin && b.containsKey("email")) {
+            String e = texto(b, "email", true).toLowerCase();
+            if (!e.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+") || e.length() > 160) throw new Falla(400, "Correo inválido");
+            if (db.uno("select 1 as ok from usuarios where lower(email) = ? and id <> ?", e, id) != null) {
+                throw new Falla(409, "Ese correo ya está registrado");
+            }
+            db.ejecutar("update usuarios set email = ? where id = ?", e, id);
         }
         if (admin && b.containsKey("especialidad")) {
             db.ejecutar("update usuarios set especialidad = ? where id = ?", texto(b, "especialidad", false), id);

@@ -31,8 +31,8 @@ export default function Bandeja() {
 
   return (
     <Pagina
-      titulo="Bandeja del agente"
-      subtitulo="Cada decisión trae criticidad, prioridad, motivo, cita del manual y la guía enviada al cliente."
+      titulo="Por revisar"
+      subtitulo="Cada caso trae qué tan grave es, por qué el asistente lo decidió así y la parte del manual que lo respalda. Aprueba, corrige o rechaza."
       acciones={FILTROS.map(([v, t]) => (
         <button key={t} className={`boton ${filtro === v ? '' : 'secundario'}`} onClick={() => setFiltro(v)}>
           {t}
@@ -141,7 +141,7 @@ function TarjetaDecision({ d, alCambiar }) {
             <input value={form.responsable} onChange={(e) => setForm({ ...form, responsable: e.target.value })} />
           </label>
           <label>
-            Motivo de la corrección (el agente lo usará como ejemplo)
+            Motivo de la corrección (el asistente lo usará como ejemplo)
             <textarea required value={form.motivo} onChange={(e) => setForm({ ...form, motivo: e.target.value })} />
           </label>
           <div className="acciones">

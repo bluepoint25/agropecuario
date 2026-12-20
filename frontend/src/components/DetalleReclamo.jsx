@@ -61,7 +61,7 @@ export default function DetalleReclamo({ id, onCerrar }) {
             </section>
 
             <section>
-              <h3>Decisión del agente</h3>
+              <h3>Decisión del asistente</h3>
               {!s.decisionId && <p className="sutil">Todavía sin decisión.</p>}
               {s.decisionId && !r && (
                 <p className="sutil">

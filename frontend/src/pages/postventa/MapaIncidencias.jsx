@@ -261,8 +261,8 @@ export default function MapaIncidencias() {
 
   return (
     <Pagina
-      titulo="Mapa de incidencias"
-      subtitulo="Presiona cualquier unidad o casa del modelo 3D para ver sus incidentes directamente sobre el mapa."
+      titulo="Mapa de reclamos"
+      subtitulo="Presiona cualquier unidad o casa del modelo 3D para ver sus reclamos."
     >
       <div className="mapa-barra">
         <div className="mapa-tabs">

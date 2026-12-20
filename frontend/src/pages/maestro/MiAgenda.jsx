@@ -26,7 +26,7 @@ export default function MiAgenda() {
   const historial = lista.filter((v) => ['realizada', 'cancelada'].includes(v.estado));
 
   return (
-    <Pagina titulo="Mi agenda" subtitulo="Visitas de 1 hora. Tras la hora agendada la visita se cierra sola y se avisa al cliente y a postventa.">
+    <Pagina titulo="Mis visitas" subtitulo="Visitas de 1 hora. Tras la hora agendada la visita se cierra sola y se avisa al propietario y a postventa.">
       {fallo && <p className="error">{fallo}</p>}
       <Tarjeta titulo="Próximas visitas">
         <Estado cargando={cargando} error={error} vacio={proximas.length === 0 && 'No tienes visitas agendadas.'}>

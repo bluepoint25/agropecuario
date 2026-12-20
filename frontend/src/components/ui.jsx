@@ -47,7 +47,7 @@ export function Categoria({ valor }) {
 export function Confianza({ valor, umbral = 0.7 }) {
   const pct = Math.round(valor * 100);
   return (
-    <span className={`confianza ${valor < umbral ? 'baja' : ''}`} title="Confianza del agente">
+    <span className={`confianza ${valor < umbral ? 'baja' : ''}`} title="Confianza del asistente">
       <span className="barra"><span style={{ width: `${pct}%` }} /></span>
       {pct}%
     </span>

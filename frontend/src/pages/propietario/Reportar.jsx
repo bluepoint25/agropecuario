@@ -71,7 +71,7 @@ export default function Reportar() {
     try {
       const fotoKey = foto ? await subirFoto(foto) : null;
       const sol = await api.crearSolicitud({ viviendaId: usuario.viviendaId || undefined, descripcion, disponibilidad, fotoKey });
-      // El agente decide en segundo plano; "Mis solicitudes" se actualiza sola.
+      // El asistente decide en segundo plano; "Mis solicitudes" se actualiza sola.
       // Si falla, la solicitud queda en la bandeja de postventa para revisión manual.
       if (config.apiMode !== 'mock') api.analizar(sol.id).catch(() => {});
       // Urgencia ("se rompió", "fuga", "sin agua"...): la API ya propuso el primer bloque libre
@@ -108,7 +108,7 @@ export default function Reportar() {
   }
 
   return (
-    <Pagina titulo="Reportar un problema" subtitulo="Cuéntanos qué pasa. El agente revisa tu garantía y te propone una visita.">
+    <Pagina titulo="Reportar un problema" subtitulo="Cuéntanos qué pasa. El asistente revisa tu garantía y te propone una visita.">
       <Tarjeta>
         <form className="formulario" onSubmit={enviar}>
           <label>

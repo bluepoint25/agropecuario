@@ -41,92 +41,95 @@ import MisPagos, { PagoPrueba, ResultadoPago } from './pages/arriendos/MisPagos.
 import Cobranza from './pages/arriendos/Cobranza.jsx';
 import MiAgenda from './pages/maestro/MiAgenda.jsx';
 import Metricas from './pages/Metricas.jsx';
+import ComoFunciona from './pages/ComoFunciona.jsx';
 
-// Menú por rol: secciones, cada ítem es [ruta, texto, componente]
+// Menú por rol: secciones con las tareas del día primero. Cada ítem es [ruta, texto, componente].
+// Lo que se usa poco va en "Más herramientas" para que el menú no abrume.
+const COMO = ['/como-funciona', 'Cómo funciona PostLlave', ComoFunciona];
+
 const TRABAJADOR = [
-  ['Principal', [
+  ['Hoy', [
     ['/panel', 'Inicio', Panel],
-    ['/metricas', 'Métricas', Metricas],
+    ['/bandeja', 'Por revisar', Bandeja],
     ['/solicitudes', 'Reclamos', Solicitudes],
-    ['/mapa', 'Mapa de incidencias', MapaIncidencias],
+    ['/agenda', 'Agenda de visitas', AgendaMaestros],
   ]],
-  ['Postventa', [
-    ['/bandeja', 'Bandeja del agente', Bandeja],
+  ['Viviendas', [
     ['/viviendas', 'Proyectos y viviendas', Viviendas],
     ['/garantias', 'Garantías', Garantias],
-    ['/mantenimiento', 'Mantenimiento predictivo', Mantenimiento],
+    ['/mantenimiento', 'Alertas de mantención', Mantenimiento],
+    ['/mapa', 'Mapa de reclamos', MapaIncidencias],
   ]],
-  ['Operación', [
-    ['/agenda', 'Agenda de maestros', AgendaMaestros],
-    ['/avisos', 'Avisos enviados', Notificaciones],
-    ['/ordenes', 'Órdenes', Ordenes],
-    ['/ordenes-agendadas', 'Órdenes agendadas', Agenda],
-    ['/cierre', 'Cierre con evidencia', Cierre],
-    ['/desempeno', 'Desempeño', Desempeno],
+  ['Dinero', [
+    ['/cobranza', 'Arriendos y cobros', Cobranza],
+    ['/quien-paga', 'Quién paga cada reparación', QuienPaga],
+    ['/resumen-costos', 'Costos', ResumenCostos],
+  ]],
+  ['Más herramientas', [
+    ['/metricas', 'Métricas', Metricas],
+    ['/ordenes', 'Órdenes de trabajo', Ordenes],
+    ['/ordenes-agendadas', 'Órdenes con fecha', Agenda],
+    ['/cierre', 'Cerrar un trabajo', Cierre],
+    ['/avisos', 'Mensajes enviados', Notificaciones],
+    ['/desempeno', 'Desempeño de la constructora', Desempeno],
     ['/proveedores', 'Constructora y proveedores', Proveedores],
-  ]],
-  ['Finanzas', [
-    ['/cobranza', 'Cobranza de arriendos', Cobranza],
-    ['/quien-paga', 'Quién paga', QuienPaga],
     ['/gasto', 'Gasto de la inmobiliaria', Gasto],
     ['/expediente', 'Expediente de pago', Expediente],
-    ['/resumen-costos', 'Resumen de costos', ResumenCostos],
-  ]],
+  ], true],
 ];
 
 const CLIENTE = [
-  ['Principal', [
-    ['/inicio', 'Inicio', MisSolicitudes],
-    ['/reportar', 'Reportar problema', Reportar],
-    ['/agendar', 'Agendar visita', AgendarVisita],
-    ['/mis-solicitudes', 'Mis solicitudes', MisSolicitudes],
-  ]],
-  ['Mis propiedades', [
-    ['/propiedades', 'Arriendos y cuentas', MisPropiedades],
-    ['/metricas', 'Métricas', Metricas],
-  ]],
   ['Mi casa', [
-    ['/mi-vivienda', 'Mi vivienda', MiVivienda],
-    ['/calendario', 'Calendario', Calendario],
-    ['/manual', 'Manual', Manual],
+    ['/inicio', 'Inicio', MisSolicitudes],
+    ['/reportar', 'Reportar un problema', Reportar],
+    ['/agendar', 'Pedir una visita', AgendarVisita],
+    ['/mi-vivienda', 'Mi vivienda y garantías', MiVivienda],
   ]],
+  ['Mis arriendos', [
+    ['/propiedades', 'Arriendos y cuentas', MisPropiedades],
+  ]],
+  ['Más herramientas', [
+    ['/mis-solicitudes', 'Historial de solicitudes', MisSolicitudes],
+    ['/calendario', 'Calendario de mantención', Calendario],
+    ['/manual', 'Manual de la vivienda', Manual],
+    ['/metricas', 'Mis números', Metricas],
+  ], true],
 ];
 
 const ARRENDATARIO = [
-  ['Principal', [
+  ['Mi arriendo', [
     ['/mis-pagos', 'Mis pagos', MisPagos],
-    ['/reportar', 'Reportar problema', Reportar],
-    ['/agendar', 'Agendar visita', AgendarVisita],
+    ['/reportar', 'Reportar un problema', Reportar],
+    ['/agendar', 'Pedir una visita', AgendarVisita],
     ['/mis-solicitudes', 'Mis solicitudes', MisSolicitudes],
-  ]],
-  ['Mi casa', [
-    ['/manual', 'Manual', Manual],
+    ['/manual', 'Manual de la vivienda', Manual],
   ]],
 ];
 
 const MAESTRO = [
-  ['Principal', [
-    ['/mi-agenda', 'Mi agenda', MiAgenda],
+  ['Mi trabajo', [
+    ['/mi-agenda', 'Mis visitas', MiAgenda],
   ]],
 ];
 
 const ADMIN = [
   ['Administración', [
-    ['/usuarios', 'Usuarios y roles', Usuarios],
+    ['/usuarios', 'Personas y accesos', Usuarios],
+    ['/cobranza', 'Arriendos y cobros', Cobranza],
     ['/metricas', 'Métricas', Metricas],
-    ['/cobranza', 'Cobranza de arriendos', Cobranza],
-    ['/datos-publicos', 'Datos públicos', DatosPublicos],
+    ['/datos-publicos', 'Datos de Chile', DatosPublicos],
   ]],
 ];
 
 const SUPERADMIN = [
-  ...TRABAJADOR,
-  ['Administración', [
-    ['/usuarios', 'Usuarios y roles', Usuarios],
-    ['/datos-publicos', 'Datos públicos', DatosPublicos],
-    ['/instrucciones', 'Instrucciones del agente', Instrucciones],
-    ['/config-agente', 'Configuración del agente', ConfigAgente],
+  ...TRABAJADOR.slice(0, 3),
+  ['Ajustes del asistente', [
+    ['/instrucciones', 'Instrucciones del asistente', Instrucciones],
+    ['/config-agente', 'Reglas de aprobación', ConfigAgente],
+    ['/usuarios', 'Personas y accesos', Usuarios],
+    ['/datos-publicos', 'Datos de Chile', DatosPublicos],
   ]],
+  TRABAJADOR[3],
 ];
 
 // Ícono de cada ruta del menú (cf-icons)
@@ -139,7 +142,7 @@ const ICONOS = {
   '/reportar': 'image', '/mis-solicitudes': 'list', '/mi-vivienda': 'home', '/calendario': 'calendar',
   '/manual': 'documentation', '/metricas': 'chart', '/avisos': 'device-mobile', '/ordenes-agendadas': 'clipboard',
   '/cobranza': 'credit-card', '/agendar': 'time', '/propiedades': 'office-branch', '/mis-pagos': 'credit-card',
-  '/mi-agenda': 'wrench', '/datos-publicos': 'leaf',
+  '/mi-agenda': 'wrench', '/datos-publicos': 'leaf', '/como-funciona': 'speech',
 };
 
 const SECCIONES = { superadmin: SUPERADMIN, admin: ADMIN, trabajador: TRABAJADOR, cliente: CLIENTE, arrendatario: ARRENDATARIO, maestro: MAESTRO };
@@ -149,8 +152,8 @@ const EXTRA = [['/pago-prueba/:id', PagoPrueba], ['/pagos/resultado', ResultadoP
 
 export default function App() {
   const { usuario, salir } = useAuth();
-  const [agenteAbierto, setAgenteAbierto] = useState(true);
-  const [filtro, setFiltro] = useState('');
+  const [agenteAbierto, setAgenteAbierto] = useState(() => window.innerWidth > 1100);
+  const [menuAbierto, setMenuAbierto] = useState(false);
 
   if (!usuario) {
     return (
@@ -163,57 +166,56 @@ export default function App() {
 
   const rol = ROLES[usuario.rol] || ROLES.cliente;
   const secciones = SECCIONES[usuario.rol] || CLIENTE;
-  // Una ruta puede aparecer en dos secciones (superadmin): se registra una vez
-  const rutas = secciones.flatMap(([, items]) => items).filter(([r], i, a) => a.findIndex(([x]) => x === r) === i);
-  const texto = filtro.trim().toLowerCase();
+  // Una ruta puede aparecer en dos secciones: se registra una vez
+  const rutas = [...secciones.flatMap(([, items]) => items), COMO]
+    .filter(([r], i, a) => a.findIndex(([x]) => x === r) === i);
+  const nombreCorto = usuario.nombre.split(' ')[0];
+  const enlace = ([ruta, etiqueta]) => (
+    <NavLink key={ruta} to={ruta} onClick={() => setMenuAbierto(false)} className={({ isActive }) => (isActive ? 'activo' : '')}>
+      <Icono nombre={ICONOS[ruta]} />
+      {etiqueta}
+    </NavLink>
+  );
 
   return (
-    <div className={`shell ${agenteAbierto ? '' : 'sin-agente'}`}>
+    <div className={`shell ${agenteAbierto ? 'con-agente' : ''} ${menuAbierto ? 'menu-abierto' : ''}`}>
+      <aside className="lateral" aria-label="Menú">
+        <NavLink to={rutas[0][0]} className="lateral-logo" onClick={() => setMenuAbierto(false)}>
+          <img src="/logo-postllave.png" alt="PostLlave" width="150" height="62" />
+        </NavLink>
+        <nav>
+          {secciones.map(([titulo, items, plegado]) => (plegado ? (
+            <details className="seccion mas" key={titulo}>
+              <summary>{titulo}</summary>
+              {items.map(enlace)}
+            </details>
+          ) : (
+            <div className="seccion" key={titulo}>
+              <h4>{titulo}</h4>
+              {items.map(enlace)}
+            </div>
+          )))}
+        </nav>
+        <div className="lateral-pie">{enlace(COMO)}</div>
+      </aside>
+      <button className="velo" aria-label="Cerrar menú" onClick={() => setMenuAbierto(false)} />
+
       <header className="barra-superior">
-        <div className="marca">Garantía Viva</div>
-        <label className="buscador">
-          <Icono nombre="search" />
-          <input
-            type="search"
-            placeholder="Buscar en el menú"
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value)}
-            aria-label="Buscar en el menú"
-          />
-        </label>
+        <button className="boton secundario solo-movil" onClick={() => setMenuAbierto(true)}>Menú</button>
+        <div className="saludo">
+          <strong>Hola, {nombreCorto}</strong>
+          <span className="sutil">{rol.etiqueta}</span>
+        </div>
         <div className="barra-acciones">
           {!agenteAbierto && (
-            <button className="boton secundario" onClick={() => setAgenteAbierto(true)}>
-              Preguntar al agente
+            <button className="boton boton-asistente" onClick={() => setAgenteAbierto(true)}>
+              <img src="/llavi-cara.png" alt="" width="24" height="24" />
+              Preguntar al asistente
             </button>
           )}
-          <span className="chip">
-            <strong>{usuario.nombre}</strong>
-            <span className="sutil">{rol.etiqueta} · demo</span>
-          </span>
           <button className="boton secundario" onClick={salir}>Salir</button>
         </div>
       </header>
-
-      <aside className="lateral">
-        <nav>
-          {secciones.map(([titulo, items]) => {
-            const visibles = items.filter(([, t]) => t.toLowerCase().includes(texto));
-            if (!visibles.length) return null;
-            return (
-              <div className="seccion" key={titulo}>
-                <h4>{titulo}</h4>
-                {visibles.map(([ruta, etiqueta]) => (
-                  <NavLink key={ruta} to={ruta} className={({ isActive }) => (isActive ? 'activo' : '')}>
-                    <Icono nombre={ICONOS[ruta]} />
-                    {etiqueta}
-                  </NavLink>
-                ))}
-              </div>
-            );
-          })}
-        </nav>
-      </aside>
 
       <main className="contenido">
         <Routes>

@@ -8,7 +8,7 @@ export default function Ordenes() {
   const abiertas = (datos || []).filter((o) => o.estado !== 'cerrada');
 
   return (
-    <Pagina titulo="Órdenes asignadas" subtitulo="Cada orden trae el diagnóstico del agente. Confirma o propone otra fecha.">
+    <Pagina titulo="Órdenes de trabajo" subtitulo="Cada orden trae el diagnóstico del asistente. Confirma o propone otra fecha.">
       <Estado cargando={cargando} error={error} vacio={abiertas.length === 0 && 'No tienes órdenes abiertas.'}>
         <div className="pila">
           {abiertas.map((o) => <TarjetaOrden key={o.id} o={o} alCambiar={recargar} />)}
@@ -34,7 +34,7 @@ function TarjetaOrden({ o, alCambiar }) {
       </div>
       <p>{o.descripcion}</p>
       <p className="motivo">Diagnóstico: {o.diagnostico}</p>
-      <p className="sutil">Fecha propuesta por el agente: {fechaCorta(o.fechaPropuesta)}</p>
+      <p className="sutil">Fecha propuesta por el asistente: {fechaCorta(o.fechaPropuesta)}</p>
       <div className="acciones">
         <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
         <button className="boton" onClick={agendar} disabled={!fecha}>

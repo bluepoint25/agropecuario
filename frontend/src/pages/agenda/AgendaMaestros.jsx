@@ -5,7 +5,7 @@ import { Estado, Pagina, Tarjeta } from '../../components/ui.jsx';
 import { Etiqueta, TONO_VISITA, diaLargo } from '../../lib/formato.js';
 import { Disponibilidad } from '../maestro/MiAgenda.jsx';
 
-// Trabajador de postventa: agenda de los 3 maestros. Las urgencias que propone el agente
+// Trabajador de postventa: agenda de los 3 maestros. Las urgencias que propone el asistente
 // quedan "por confirmar": el trabajador tiene la última palabra (confirma o reasigna).
 // Solo se cierra una visita cuando ya llegó su hora
 const yaEmpezo = (v) => new Date(`${v.fecha}T${v.hora}`) <= new Date();
@@ -39,12 +39,12 @@ export default function AgendaMaestros() {
 
   return (
     <Pagina
-      titulo="Agenda de maestros"
-      subtitulo="Lunes a viernes, 9:00 a 17:30. Bloques de 1 hora a las 9, 11, 13 y 15 h, con tiempo de traslado entre visitas."
+      titulo="Agenda de visitas"
+      subtitulo="Lunes a viernes, 9:00 a 17:30. Visitas de 1 hora a las 9, 11, 13 y 15 h, con tiempo de traslado entre visitas."
     >
       {propuestas.length > 0 && (
         <Tarjeta titulo={`Urgencias por confirmar (${propuestas.length})`} className="alerta-critica">
-          <p className="sutil">El agente propuso el primer bloque libre. Confirma, reasigna o cancela: tú decides.</p>
+          <p className="sutil">El asistente propuso el primer bloque libre. Confirma, reasigna o cancela: tú decides.</p>
         </Tarjeta>
       )}
       {avisos.datos && (
