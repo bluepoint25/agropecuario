@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icono from '../components/Icono.jsx';
 import './portada.css';
@@ -22,6 +22,60 @@ const ROLES = [
 ];
 const Flecha = () => <span className="pl-flecha" aria-hidden="true">↗</span>;
 
+function PresentacionLlavi() {
+  const video = useRef(null);
+  const [reproduciendo, setReproduciendo] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [silenciado, setSilenciado] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const preferencia = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const actualizar = () => { if (preferencia.matches) setReproduciendo(false); };
+    preferencia.addEventListener('change', actualizar);
+    return () => preferencia.removeEventListener('change', actualizar);
+  }, []);
+
+  useEffect(() => {
+    const elemento = video.current;
+    if (!elemento) return;
+    if (reproduciendo) elemento.play().catch(() => setReproduciendo(false));
+    else elemento.pause();
+  }, [reproduciendo, error]);
+
+  const alternarSonido = () => {
+    if (!video.current) return;
+    video.current.muted = !silenciado;
+    setSilenciado(!silenciado);
+    if (silenciado) {
+      // El saludo comienza completo, y el audio solo se activa por este clic.
+      video.current.currentTime = 0;
+      setReproduciendo(true);
+      video.current.play().catch(() => setReproduciendo(false));
+    }
+  };
+
+  return (
+    <div className="pl-universo pl-universo-video">
+      <div className="pl-video-halo" aria-hidden="true" />
+      <div className="pl-video-presentacion">
+        <div className="pl-video-titulo"><span className="pl-destello" aria-hidden="true">✦</span><span>¡Hola! Soy <strong>Llavi.</strong></span><span className="pl-video-duracion">10 s</span></div>
+        <div className="pl-video-marco">
+          {error ? <img src="/llavi-presentacion.jpg" alt="Llavi, un robot violeta sonriente, te da la bienvenida" width="720" height="1280" /> : (
+            <video ref={video} autoPlay={reproduciendo} muted={silenciado} loop={silenciado} playsInline preload="metadata" poster="/llavi-presentacion.jpg" width="720" height="1280" aria-label="Presentación de Llavi" aria-describedby="pl-video-descripcion" onEnded={() => setReproduciendo(false)} onError={() => setError(true)}>
+              <source src="/llavi-presentacion.mp4" type="video/mp4" />
+              <track kind="captions" src="/llavi-presentacion.es.vtt" srcLang="es" label="Español" default />
+              Tu navegador no puede reproducir este video. Llavi te da la bienvenida a PostLlave.
+            </video>
+          )}
+        </div>
+        {!error && <div className="pl-video-controles" role="group" aria-label="Controles de la presentación de Llavi"><button type="button" onClick={() => setReproduciendo(!reproduciendo)}><span aria-hidden="true">{reproduciendo ? 'Ⅱ' : '▶'}</span>{reproduciendo ? 'Pausar video' : 'Reproducir video'}</button><button type="button" onClick={alternarSonido} aria-pressed={!silenciado}>{silenciado ? 'Escuchar a Llavi' : 'Silenciar'}</button></div>}
+        <p className="pl-video-descripcion" id="pl-video-descripcion">Llavi te saluda desde un universo violeta: «Hola. Te doy la bienvenida a nuestra plataforma. Estoy listo para ayudarte en todo lo que necesites. Comencemos juntos».</p>
+      </div>
+      <span className="pl-universo-pie">TU NUEVO ALIADO EN CASA</span>
+    </div>
+  );
+}
+
 export default function Portada() {
   const [ejemplo, setEjemplo] = useState(0);
   const actual = EJEMPLOS[ejemplo];
@@ -43,15 +97,7 @@ export default function Portada() {
             <div className="pl-acciones"><a className="pl-boton pl-lima" href="#conoce-a-llavi">Conoce a Llavi <Flecha /></a><Link className="pl-enlace" to="/entrar">Ir a mi cuenta <span aria-hidden="true">→</span></Link></div>
             <div className="pl-respaldo"><Icono nombre="shield" tamano={18} /><span>Inteligencia que acompaña. Personas que respaldan.</span></div>
           </div>
-          <div className="pl-universo">
-            <div className="pl-orbita pl-orbita-exterior" aria-hidden="true" /><div className="pl-orbita pl-orbita-interior" aria-hidden="true" />
-            <span className="pl-estrella pl-estrella-uno" aria-hidden="true">✦</span><span className="pl-estrella pl-estrella-dos" aria-hidden="true">✧</span>
-            <div className="pl-hola"><span>¡Hola! Soy</span><strong>Llavi<span aria-hidden="true">.</span></strong></div>
-            <div className="pl-aura" aria-hidden="true" /><img className="pl-robot" src="/llavi-libre.png" alt="Llavi, un robot violeta sonriente que te saluda" width="190" height="287" fetchPriority="high" />
-            <div className="pl-flotante pl-manual"><span className="pl-mini-icono"><Icono nombre="documentation" tamano={19} /></span><div><strong>Tu manual, a mano.</strong><span>Respuestas con respaldo.</span></div><span className="pl-check" aria-hidden="true">✓</span></div>
-            <div className="pl-flotante pl-casa"><span className="pl-mini-icono"><Icono nombre="home" tamano={19} /></span><div><strong>Un hogar. Un equipo.</strong><span>Conectados por Llavi.</span></div></div>
-            <span className="pl-universo-pie">TU NUEVO ALIADO EN CASA</span>
-          </div>
+          <PresentacionLlavi />
           <a className="pl-explorar" href="#conoce-a-llavi"><span aria-hidden="true">↓</span> Hay mucho más detrás de un hola</a><span className="pl-indice" aria-hidden="true">01 — CONOCE POSTLLAVE</span>
         </section>
         <div className="pl-franja" aria-label="Lo que conecta PostLlave">{[['home', 'Tu vivienda'], ['shield', 'Tus garantías'], ['calendar', 'Tus visitas'], ['teams', 'Tu equipo de postventa']].map(([icono, texto]) => <span key={texto}><Icono nombre={icono} tamano={20} />{texto}</span>)}</div>
