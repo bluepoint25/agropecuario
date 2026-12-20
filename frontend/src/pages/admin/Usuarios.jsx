@@ -29,8 +29,11 @@ export default function Usuarios() {
     setMensaje(null);
     setError(null);
     try {
-      await fn();
-      setMensaje(ok);
+      const resultado = await fn();
+      const aviso = resultado?.avisoInvitacion;
+      if (aviso?.estado === 'fallida') setError(`Datos guardados, pero no se envió el correo. ${aviso.detalle}`);
+      else if (aviso) setMensaje(aviso.estado === 'simulada' ? `No se envió correo real. ${aviso.detalle}` : 'Resend aceptó el correo de acceso. Revisa la bandeja de entrada y spam.');
+      else setMensaje(ok);
       cargar();
       return true;
     } catch (e) {
@@ -82,7 +85,7 @@ export default function Usuarios() {
                     <EditarPersona
                       persona={u}
                       viviendas={viviendas}
-                      onInvitar={() => hacer(() => api.editarUsuario(u.id, { invitar: true }), config.apiMode === 'mock' ? 'Invitación simulada; no se envió correo.' : `Le reenviamos a ${u.nombre} el correo para crear su contraseña`)}
+                      onInvitar={(cambios) => hacer(() => api.editarUsuario(u.id, { ...cambios, invitar: true }), config.apiMode === 'mock' ? 'Invitación simulada; no se envió correo.' : 'Datos guardados. Consulta el resultado del correo en Registro de mensajes.')}
                       onCancelar={() => setEditando(null)}
                       onGuardar={(cambios) => hacer(() => api.editarUsuario(u.id, cambios), `Datos de ${cambios.nombre || u.nombre} guardados`)
                         .then((ok) => ok && setEditando(null))}
@@ -159,17 +162,20 @@ function EditarPersona({ persona, viviendas, onGuardar, onCancelar, onInvitar })
     viviendaId: persona.viviendaId || '',
   });
   const campo = (k) => ({ name: k, value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
+  const cambiosActuales = () => {
+    const cambios = { nombre: form.nombre.trim(), telefono: form.telefono.trim() || null };
+    if (form.email.trim()) cambios.email = form.email.trim();
+    if (form.clave) cambios.clave = form.clave;
+    if (persona.rol === 'cliente') cambios.viviendaId = form.viviendaId || null;
+    return cambios;
+  };
 
   return (
     <form noValidate
       className="formulario editar-persona"
       onSubmit={(e) => {
         e.preventDefault();
-        const cambios = { nombre: form.nombre.trim(), telefono: form.telefono.trim() || null };
-        if (form.email.trim()) cambios.email = form.email.trim();
-        if (form.clave) cambios.clave = form.clave;
-        if (persona.rol === 'cliente' && form.viviendaId !== (persona.viviendaId || '')) cambios.viviendaId = form.viviendaId || null;
-        onGuardar(cambios);
+        onGuardar(cambiosActuales());
       }}
     >
       <label>Nombre<input autoComplete="off" {...campo('nombre')} /></label>
@@ -179,10 +185,10 @@ function EditarPersona({ persona, viviendas, onGuardar, onCancelar, onInvitar })
       </label>
       <label>Teléfono con WhatsApp<input type="tel" autoComplete="off" placeholder="+56 9 1234 5678" {...campo('telefono')} /></label>
       {persona.rol === 'cliente' && <SelectorVivienda viviendas={viviendas} campo={campo} />}
-      <label>Contraseña nueva (déjala vacía para no cambiarla)<input type="password" autoComplete="new-password" {...campo('clave')} /></label>
+      <label>Nueva contraseña <small className="sutil">Deja este campo vacío para mantener la actual.</small><input type="password" autoComplete="new-password" {...campo('clave')} /></label>
       <span className="acciones">
         <button className="boton">Guardar</button>
-        <button type="button" className="boton secundario" onClick={onInvitar}>Reenviar correo de acceso</button>
+        <button type="button" className="boton secundario" onClick={() => onInvitar(cambiosActuales())}>Guardar y enviar correo de acceso</button>
         <button type="button" className="boton secundario" onClick={onCancelar}>Cancelar</button>
       </span>
     </form>

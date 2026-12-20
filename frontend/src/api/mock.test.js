@@ -285,3 +285,21 @@ test('la consulta de visitas urgentes no incluye visitas normales', async () => 
   assert.match(conUrgente.texto, /caño/);
   assert.doesNotMatch(conUrgente.texto, /ventana/);
 });
+
+test('el propietario puede solicitar su llamada demo, pero no la de otra vivienda', async () => {
+  entrar('cliente');
+  const r = await post('/visitas/vis-demo-cano/llamar');
+  assert.equal(r.estado, 'simulada');
+  assert.equal((await get('/visitas')).find((v) => v.id === 'vis-demo-cano').confirmacionCliente, 'pendiente');
+  entrar('arrendatario');
+  await assert.rejects(post('/visitas/vis-demo-cano/llamar'), { status: 404 });
+});
+
+test('administración registra la inscripción CBR; el residente no puede cambiarla', async () => {
+  const r = await patch('/viviendas/viv-504/fechas', { fechaInscripcion: '2025-06-01' });
+  assert.equal(r.fechaInscripcion, '2025-06-01');
+  entrar('cliente');
+  const g = (await get('/viviendas/viv-504/garantias')).find((x) => x.tipo === 'terminacion');
+  assert.equal(g.vence, '2028-06-01');
+  await assert.rejects(patch('/viviendas/viv-504/fechas', { fechaInscripcion: '2024-01-01' }), /administración/);
+});
