@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api, subirFoto } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { Pagina, Tarjeta } from '../../components/ui.jsx';
@@ -41,6 +41,11 @@ function detectarRiesgos(texto) {
 }
 
 export default function Reportar() {
+  const { key } = useLocation();
+  return <FormularioReclamo key={key} />;
+}
+
+function FormularioReclamo() {
   const { usuario } = useAuth();
   const [descripcion, setDescripcion] = useState('');
   const [disponibilidad, setDisponibilidad] = useState('');
