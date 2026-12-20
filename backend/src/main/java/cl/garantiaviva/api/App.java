@@ -687,11 +687,18 @@ public final class App {
         String id = ctx.pathParam("id");
         db.tx(() -> {
             Map<String, Object> d = pendiente(id);
+            validarFechaDecision(d);
             db.ejecutar("update decisiones set estado = 'aprobada' where id = ?", id);
             cerrarDecision(d);
             return null;
         });
         ctx.json(decision(id));
+    }
+
+    static void validarFechaDecision(Map<String, Object> d) {
+        if (Set.of("terminacion", "instalacion", "estructura").contains(d.get("categoria")) && d.get("venceGarantia") == null) {
+            throw new Falla(409, "Esta propuesta no pudo calcular la garantía. Completa la fecha y corrige la cobertura de la propuesta antes de aprobarla.");
+        }
     }
 
     private void corregir(Context ctx) {
