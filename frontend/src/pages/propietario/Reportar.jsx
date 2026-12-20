@@ -42,10 +42,20 @@ function detectarRiesgos(texto) {
 
 export default function Reportar() {
   const { key } = useLocation();
-  return <FormularioReclamo key={key} />;
+  const [navegacion, setNavegacion] = useState(key);
+  const [formulario, setFormulario] = useState(key);
+  const [reciboVisible, setReciboVisible] = useState(false);
+  if (navegacion !== key) {
+    setNavegacion(key);
+    if (reciboVisible) {
+      setFormulario(key);
+      setReciboVisible(false);
+    }
+  }
+  return <FormularioReclamo key={formulario} alGuardar={() => setReciboVisible(true)} />;
 }
 
-function FormularioReclamo() {
+function FormularioReclamo({ alGuardar }) {
   const { usuario } = useAuth();
   const [descripcion, setDescripcion] = useState('');
   const [disponibilidad, setDisponibilidad] = useState('');
@@ -90,6 +100,7 @@ function FormularioReclamo() {
     try {
       const sol = await api.crearSolicitud({ viviendaId: usuario.viviendaId || undefined, descripcion, disponibilidad, fotoKey });
       setGuardado(sol);
+      alGuardar();
       setAnalisis('Llavi está revisando tu reclamo…');
       try {
         const resultado = await api.analizar(sol.id);
