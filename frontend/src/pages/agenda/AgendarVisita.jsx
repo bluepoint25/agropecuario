@@ -223,7 +223,7 @@ function AgendaPorReclamo({ solicitudId }) {
                 <tr key={v.id}>
                   <td>{diaLargo(v.fecha)} {v.hora}</td>
                   <td>{v.maestro}</td>
-                  <td><Etiqueta tono={TONO_VISITA[v.estado]}>{v.estado === 'realizada' ? 'solicitud resuelta' : v.estado}</Etiqueta></td>
+                  <td><Etiqueta tono={TONO_VISITA[v.estado]}>{v.estado === 'realizada' ? 'Visita realizada' : v.estado}</Etiqueta></td>
                   <td className="sutil">{v.notas || v.descripcion || '—'}</td>
                 </tr>
               ))}

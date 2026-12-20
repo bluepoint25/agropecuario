@@ -15,7 +15,7 @@ export default function Notificaciones() {
   return (
     <Pagina
       titulo="Mensajes enviados"
-      subtitulo="Confirmaciones de visita, recordatorios de pago y respaldos de solicitud resuelta. Los teléfonos se muestran enmascarados."
+      subtitulo="Confirmaciones de visita, recordatorios de pago y respaldos de atención. Los teléfonos se muestran enmascarados."
       acciones={<button className="boton secundario" onClick={recargar}>Actualizar</button>}
     >
       {avisos.datos && (
