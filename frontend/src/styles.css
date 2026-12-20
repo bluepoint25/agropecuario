@@ -406,6 +406,7 @@ textarea { min-height: 80px; resize: vertical; }
 .crit-moderada { background: var(--aviso-suave); color: var(--aviso); }
 .crit-leve { background: var(--ok-suave); color: var(--ok); }
 
+.prio-urgente { background: var(--mal); color: #fff; }
 .prio-alta { background: var(--mal-suave); color: var(--mal); }
 .prio-media { background: var(--aviso-suave); color: var(--aviso); }
 .prio-baja { background: var(--recesado); color: var(--sutil); }

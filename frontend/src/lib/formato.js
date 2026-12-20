@@ -32,3 +32,21 @@ export function periodo(p) {
   const [a, m] = p.split('-').map(Number);
   return new Date(a, m - 1, 1).toLocaleString('es-CL', { month: 'long', year: 'numeric' });
 }
+
+// Triaje del asistente
+export const TONO_PRIORIDAD = { urgente: 'mal', alta: 'aviso', media: 'info', baja: 'neutro' };
+export const ORDEN_PRIORIDAD = { urgente: 0, alta: 1, media: 2, baja: 3 };
+
+// Qué garantía aplica (DFL 458, art. 18 LGUC) o por qué no
+export function garantiaDe(categoria, cubierta) {
+  const nombre = {
+    terminacion: 'Garantía de terminaciones (3 años)',
+    instalacion: 'Garantía de instalaciones (5 años)',
+    estructura: 'Garantía de estructura (10 años)',
+    mantencion_propietario: 'Mantención del propietario',
+    mal_uso: 'Mal uso',
+  }[categoria];
+  if (!nombre) return null;
+  if (['mantencion_propietario', 'mal_uso'].includes(categoria)) return `${nombre}: no cubre garantía`;
+  return cubierta === false ? `${nombre}: vencida` : `${nombre}: vigente`;
+}

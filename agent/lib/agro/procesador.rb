@@ -76,13 +76,25 @@ module Agro
         'cita' => propuesta['cita'],
         'costoEstimado' => propuesta['costoEstimado'],
         'confianza' => confianza,
-        'modelo' => propuesta['modelo']
+        'modelo' => propuesta['modelo'],
+        'prioridad' => prioridad(categoria, propuesta),
+        # Lo cubierto por garantía siempre se visita; lo demás puede resolverse con instrucciones
+        'requiereVisita' => cob[:cubierta] || propuesta['requiereVisita'] != false,
+        'respuestaCliente' => propuesta['respuestaCliente']
       }
     end
 
     private
 
     def hoy = @hoy.call
+
+    # Regla sobre el triaje del modelo: riesgo (1 día) siempre urgente; estructura nunca menos que alta.
+    def prioridad(categoria, propuesta)
+      p = %w[urgente alta media baja].include?(propuesta['prioridad']) ? propuesta['prioridad'] : 'media'
+      p = 'urgente' if propuesta['urgenciaDias'].to_i == 1
+      p = 'alta' if categoria == 'estructura' && %w[media baja].include?(p)
+      p
+    end
 
     # El agente también detecta urgencias (urgencia 1 día = riesgo). La regla de palabras
     # ya corre en la API al crear el reclamo; esto cubre lo que la regla no ve.

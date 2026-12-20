@@ -386,7 +386,7 @@ public final class App {
     // ------------------------------------------------------------- viviendas
 
     private static final String SQL_VIVIENDA = "select id, proyecto_id, proyecto_nombre, codigo, direccion, fecha_recepcion,"
-            + " propietario, arrendatario, equipos, propietario_id, comuna, region, rol_sii, m2, fuente from viviendas";
+            + " propietario, arrendatario, equipos, propietario_id, comuna, region, rol_sii, m2, fuente, ficha from viviendas";
 
     private void viviendas(Context ctx) {
         Usuario u = usuario(ctx);
@@ -429,7 +429,10 @@ public final class App {
 
     private static final String SQL_SOLICITUD = "select s.id, s.vivienda_id, v.codigo as vivienda_codigo, s.descripcion, s.foto_key,"
             + " s.disponibilidad, s.estado, s.creada_en, s.decision_id, s.orden_id, v.proyecto_nombre, s.urgente, s.motivo_urgencia,"
-            + " d.responsable, d.categoria, d.estado as estado_decision,"
+            + " d.responsable, d.categoria, d.estado as estado_decision, d.prioridad, d.requiere_visita, d.cubierta,"
+            + " v.direccion as vivienda_direccion, v.propietario_id,"
+            + " case when d.estado in ('automatica','aprobada','corregida') and d.respuesta_cliente is not null then jsonb_build_object("
+            + "   'resumen', d.respuesta_cliente, 'puedeResolverSolo', not d.requiere_visita, 'requiereEmergencia', false) end as guia_manual,"
             + " case when d.estado in ('automatica','aprobada','corregida') then jsonb_build_object("
             + "   'categoria', d.categoria, 'cubierta', d.cubierta, 'venceGarantia', d.vence_garantia,"
             + "   'fechaPropuesta', d.fecha_propuesta, 'motivo', d.motivo, 'cita', d.cita) end as resumen"
@@ -567,9 +570,16 @@ public final class App {
 
     // ------------------------------------------------------------ decisiones
 
+    private static final Set<Object> PRIORIDADES = Set.of("urgente", "alta", "media", "baja");
+
     private static final String SQL_DECISION = "select d.id, d.solicitud_id, d.estado, d.creada_en, s.descripcion as descripcion_solicitud,"
             + " v.codigo as vivienda_codigo, d.categoria, d.cubierta, d.vence_garantia, d.responsable, d.fecha_propuesta,"
-            + " d.requiere_aprobacion, d.motivos_aprobacion, d.motivo, d.cita, d.costo_estimado, d.confianza, d.modelo"
+            + " d.requiere_aprobacion, d.motivos_aprobacion, d.motivo, d.cita, d.costo_estimado, d.confianza, d.modelo,"
+            + " case d.prioridad when 'urgente' then 'alta' else d.prioridad end as prioridad, d.requiere_visita, d.respuesta_cliente, s.urgente,"
+            + " case when d.prioridad = 'urgente' or s.urgente then 'urgente' when d.prioridad in ('alta','media') then 'moderada'"
+            + "      when d.prioridad = 'baja' then 'leve' end as criticidad,"
+            + " case when d.respuesta_cliente is not null then jsonb_build_object('resumen', d.respuesta_cliente,"
+            + "      'puedeResolverSolo', not d.requiere_visita, 'requiereEmergencia', false) end as guia_manual"
             + " from decisiones d join solicitudes s on s.id = d.solicitud_id join viviendas v on v.id = s.vivienda_id";
 
     private Map<String, Object> decision(String id) {
@@ -590,15 +600,19 @@ public final class App {
             if (s == null) throw new Falla(404, "Solicitud no encontrada");
             if (s.get("decisionId") != null) return (String) s.get("decisionId"); // mensaje repetido
             Map<String, Object> d = db.uno("insert into decisiones (solicitud_id, estado, categoria, cubierta, vence_garantia, responsable,"
-                            + " fecha_propuesta, requiere_aprobacion, motivos_aprobacion, motivo, cita, costo_estimado, confianza, modelo)"
-                            + " values (?, ?, ?, ?, ?::date, ?, ?::date, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?) returning id",
+                            + " fecha_propuesta, requiere_aprobacion, motivos_aprobacion, motivo, cita, costo_estimado, confianza, modelo,"
+                            + " prioridad, requiere_visita, respuesta_cliente)"
+                            + " values (?, ?, ?, ?, ?::date, ?, ?::date, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?, ?, ?, ?) returning id",
                     solicitudId, requiere ? "pendiente" : "automatica", categoria, Boolean.TRUE.equals(b.get("cubierta")),
                     texto(b, "venceGarantia", false), texto(b, "responsable", true), texto(b, "fechaPropuesta", false), requiere,
                     b.getOrDefault("motivosAprobacion", List.of()), texto(b, "motivo", true),
                     b.get("cita") instanceof Map<?, ?> cita ? cita : null,
                     b.get("costoEstimado") instanceof Number n ? n.intValue() : null,
                     b.get("confianza") instanceof Number n ? n.doubleValue() : 0.0,
-                    b.getOrDefault("modelo", "desconocido"));
+                    b.getOrDefault("modelo", "desconocido"),
+                    PRIORIDADES.contains(b.get("prioridad")) ? b.get("prioridad") : null,
+                    !Boolean.FALSE.equals(b.get("requiereVisita")),
+                    texto(b, "respuestaCliente", false));
             String nuevo = (String) d.get("id");
             db.ejecutar("update solicitudes set decision_id = ?, estado = ? where id = ?",
                     nuevo, requiere ? "pendiente_aprobacion" : "en_analisis", solicitudId);

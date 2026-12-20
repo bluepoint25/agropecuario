@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthProvider.jsx';
@@ -40,6 +41,19 @@ export default function MiVivienda() {
                     <li key={a.id}><Insignia valor={a.severidad} /> {a.mensaje}</li>
                   ))}
                 </ul>
+              </Tarjeta>
+            )}
+            {datos.vivienda.ficha && (
+              <Tarjeta titulo="Ficha técnica (según planos)">
+                <p className="sutil">El asistente usa esta ficha y el manual para saber si un problema es de garantía o de mantención.</p>
+                <dl className="datos">
+                  {Object.entries(datos.vivienda.ficha).filter(([k]) => k !== 'planos').map(([k, v]) => (
+                    <Fragment key={k}><dt>{k[0].toUpperCase() + k.slice(1)}</dt><dd>{String(v)}</dd></Fragment>
+                  ))}
+                </dl>
+                {datos.vivienda.ficha.planos?.length > 0 && (
+                  <p className="sutil">Planos entregados: {datos.vivienda.ficha.planos.join(' · ')}</p>
+                )}
               </Tarjeta>
             )}
             <Tarjeta titulo="Equipos de tu vivienda">

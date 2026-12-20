@@ -53,6 +53,7 @@ const TRABAJADOR = [
     ['/panel', 'Inicio', Panel],
     ['/bandeja', 'Por revisar', Bandeja],
     ['/solicitudes', 'Reclamos', Solicitudes],
+    ['/agendar', 'Agendar visita', AgendarVisita],
     ['/agenda', 'Agenda de visitas', AgendaMaestros],
   ]],
   ['Viviendas', [
@@ -83,7 +84,7 @@ const CLIENTE = [
   ['Mi casa', [
     ['/inicio', 'Inicio', MisSolicitudes],
     ['/reportar', 'Reportar un problema', Reportar],
-    ['/agendar', 'Pedir una visita', AgendarVisita],
+    ['/agendar', 'Mis visitas', AgendarVisita],
     ['/mi-vivienda', 'Mi vivienda y garantías', MiVivienda],
   ]],
   ['Mis arriendos', [
@@ -101,7 +102,7 @@ const ARRENDATARIO = [
   ['Mi arriendo', [
     ['/mis-pagos', 'Mis pagos', MisPagos],
     ['/reportar', 'Reportar un problema', Reportar],
-    ['/agendar', 'Pedir una visita', AgendarVisita],
+    ['/agendar', 'Mis visitas', AgendarVisita],
     ['/mis-solicitudes', 'Mis solicitudes', MisSolicitudes],
     ['/manual', 'Manual de la vivienda', Manual],
   ]],

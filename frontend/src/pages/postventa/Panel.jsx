@@ -12,7 +12,7 @@ export default function Panel() {
   }, [], 5000);
 
   return (
-    <Pagina titulo="Inicio" subtitulo="Lo que el asistente resolvió solo y lo que necesita que tú decidas.">
+    <Pagina titulo="Inicio" subtitulo="El asistente filtra los reclamos, decide qué garantía aplica y evita visitas que no hacen falta. Tú solo revisas lo importante.">
       <Estado cargando={cargando} error={error}>
         {datos && <Contenido {...datos} />}
       </Estado>
@@ -26,10 +26,19 @@ function Contenido({ solicitudes, decisiones, ordenes, alertas }) {
   const corregidas = decisiones.filter((d) => d.estado === 'corregida').length;
   const resueltas = decisiones.filter((d) => d.estado !== 'pendiente').length;
   const abiertas = solicitudes.filter((s) => !['cerrada', 'rechazada'].includes(s.estado)).length;
+  // Ahorro: cada reclamo resuelto con instrucciones es una visita de maestro que no se hizo
+  const sinVisita = decisiones.filter((d) => d.requiereVisita === false).length;
+  const HORAS_POR_VISITA = 3; // traslado + diagnóstico de un maestro
+  const COSTO_VISITA = 45000; // CLP, referencia de visita técnica en Santiago
+  const urgentes = decisiones.filter((d) => d.criticidad === 'urgente' && d.estado !== 'corregida');
 
   return (
     <>
       <div className="kpis">
+        <Kpi etiqueta="Visitas evitadas" valor={sinVisita} nota="resueltas con instrucciones o fuera de garantía" />
+        <Kpi etiqueta="Horas de maestro ahorradas" valor={sinVisita * HORAS_POR_VISITA} nota={`${HORAS_POR_VISITA} h por visita`} />
+        <Kpi etiqueta="Ahorro estimado" valor={`$${(sinVisita * COSTO_VISITA).toLocaleString('es-CL')}`} nota="visita técnica de referencia" />
+        <Kpi etiqueta="Urgentes" valor={urgentes.length} nota="van primero en la agenda" />
         <Kpi etiqueta="Solicitudes abiertas" valor={abiertas} />
         <Kpi etiqueta="Esperan tu decisión" valor={pendientes.length} />
         <Kpi etiqueta="Resueltas sin intervención" valor={automaticas} nota={`de ${resueltas} decisiones`} />
