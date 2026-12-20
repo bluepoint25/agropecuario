@@ -5,15 +5,21 @@ import com.auth0.jwt.algorithms.Algorithm;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.Date;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Set;
 
 import static cl.garantiaviva.api.App.Falla;
 import static cl.garantiaviva.api.App.Usuario;
 import static cl.garantiaviva.api.App.cuerpo;
+import static cl.garantiaviva.api.App.exigir;
 import static cl.garantiaviva.api.App.rol;
 import static cl.garantiaviva.api.App.texto;
 
@@ -26,16 +32,24 @@ final class Cuentas {
     static final String SQL_USUARIO = "select id, nombre, email, rol, empresa_id, vivienda_id, telefono, especialidad from usuarios";
     private static final Set<String> CREABLES = Set.of("trabajador", "cliente", "maestro", "arrendatario", "admin");
 
+    private static final SecureRandom AZAR = new SecureRandom();
     private final Db db;
     private final Algorithm firma;
+    private Avisos avisos;
 
     Cuentas(Db db, Algorithm firma) {
         this.db = db;
         this.firma = firma;
     }
 
+    void usarAvisos(Avisos avisos) {
+        this.avisos = avisos;
+    }
+
     void registrar(Javalin app) {
         app.post("/api/cuentas/entrar", this::entrar);
+        app.post("/api/cuentas/recuperar", this::recuperar);
+        app.post("/api/cuentas/restablecer", this::restablecer);
         app.post("/api/cuentas/registro", this::registro);
         app.post("/api/usuarios", this::crear);
         app.patch("/api/usuarios/{id}", this::editar);
@@ -73,6 +87,7 @@ final class Cuentas {
 
     private void entrar(Context ctx) throws InterruptedException {
         Map<String, Object> b = cuerpo(ctx);
+        exigir(b, "email", "clave");
         String email = texto(b, "email", true);
         String clave = texto(b, "clave", true);
         Map<String, Object> r = db.uno("select verificar_clave(?, ?) as id", email, clave);
@@ -86,6 +101,7 @@ final class Cuentas {
     /** Registro abierto solo para clientes (propietarios). Los demás roles los crea el admin. */
     private void registro(Context ctx) {
         Map<String, Object> b = cuerpo(ctx);
+        exigir(b, "nombre", "email", "clave");
         String nombre = texto(b, "nombre", true);
         String email = texto(b, "email", true).toLowerCase();
         String telefono = texto(b, "telefono", false);
@@ -112,6 +128,7 @@ final class Cuentas {
     private void crear(Context ctx) {
         Usuario actor = rol(ctx, "admin", "superadmin");
         Map<String, Object> b = cuerpo(ctx);
+        exigir(b, "rol", "nombre", "email", "clave");
         String nombre = texto(b, "nombre", true);
         String email = texto(b, "email", true).toLowerCase();
         String rolNuevo = texto(b, "rol", true);
@@ -175,5 +192,56 @@ final class Cuentas {
         }
         if (b.containsKey("clave")) fijarClave(id, texto(b, "clave", true));
         ctx.json(db.uno(SQL_USUARIO + " where id = ?", id));
+    }
+
+    /**
+     * Pide un enlace para crear una contraseña nueva. Responde lo mismo exista o no la
+     * cuenta, para no revelar qué correos están registrados. El token solo viaja en el
+     * correo: en la base queda su hash y vence en 30 minutos.
+     */
+    private void recuperar(Context ctx) throws InterruptedException {
+        Map<String, Object> b = cuerpo(ctx);
+        exigir(b, "email");
+        String email = texto(b, "email", true).toLowerCase();
+        Map<String, Object> u = db.uno("select id, email from usuarios where lower(email) = ? and activo", email);
+        if (u != null) {
+            byte[] bytes = new byte[32];
+            AZAR.nextBytes(bytes);
+            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            String id = (String) u.get("id");
+            db.ejecutar("update recuperaciones_clave set usada = true where usuario_id = ? and not usada", id);
+            db.ejecutar("insert into recuperaciones_clave (token_hash, usuario_id, vence) values (?, ?, now() + interval '30 minutes')",
+                    hash(token), id);
+            if (avisos != null) avisos.enlaceRecuperacion(id, (String) u.get("email"), token);
+        } else {
+            Thread.sleep(300); // mismo tiempo de respuesta aproximado exista o no la cuenta
+        }
+        ctx.json(Map.of("ok", true, "mensaje", "Si el correo está registrado, te enviamos un enlace para crear una contraseña nueva."));
+    }
+
+    private void restablecer(Context ctx) {
+        Map<String, Object> b = cuerpo(ctx);
+        exigir(b, "token", "clave");
+        String token = texto(b, "token", true);
+        String clave = texto(b, "clave", true);
+        validarClave(clave);
+        Map<String, Object> r = db.uno("select usuario_id from recuperaciones_clave where token_hash = ? and not usada and vence > now()",
+                hash(token));
+        if (r == null) throw new Falla(400, "El enlace venció o ya se usó. Pide uno nuevo desde «¿Olvidaste tu contraseña?».");
+        String id = (String) r.get("usuarioId");
+        db.tx(() -> {
+            db.ejecutar("update recuperaciones_clave set usada = true where usuario_id = ?", id);
+            fijarClave(id, clave);
+            return null;
+        });
+        ctx.json(sesion(id));
+    }
+
+    private static String hash(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

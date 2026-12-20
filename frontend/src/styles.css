@@ -1,6 +1,11 @@
 :root {
-  /* PostLlave: el morado noche del logo, violeta de acción y lavanda del robot */
+  /* Paleta PostLlave. Primitivos: noche del logo + Pantone 2592 C, 233 C, 1495 C y 123 C */
   --noche: #2d1b5c;
+  --noche-honda: #1b0f3a;
+  --violeta: #9b26b6;
+  --magenta: #c6007e;
+  --naranja: #ff8f1c;
+  --amarillo: #ffc72c;
   --noche-2: #3a2672;
   --canvas: #faf8fe;
   --fondo: var(--canvas);
@@ -12,17 +17,18 @@
   --linea: rgb(45 27 92 / 0.14);
   --hairline: #ebe6f6;
   --borde: var(--hairline);
-  --acento: #6b4fd8;
-  --acento-hover: #5638c4;
-  --acento-suave: #eee9fb;
+  /* Semánticos */
+  --acento: var(--violeta);
+  --acento-hover: #7f1d96;
+  --acento-suave: #f5e6f9;
   --cian: #3fd0d4;
-  --enlace: #5638c4;
+  --enlace: #8a1fa3;
   --marca: var(--acento);
   --marca-suave: var(--acento-suave);
   --info: #4b3bb0;
   --info-suave: #ece8fb;
-  --aviso: oklch(55% 0.14 60);
-  --aviso-suave: oklch(95% 0.06 85);
+  --aviso: #a14f00;
+  --aviso-suave: #fff1e0;
   --mal: oklch(50.5% 0.213 27.518);
   --mal-suave: oklch(95% 0.03 20);
   --ok: oklch(45% 0.11 165);
@@ -30,7 +36,7 @@
   --radio: 10px;
   --sombra-xs: 0 1px 2px 0 rgb(45 27 92 / 0.08);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --anillo: 0 0 0 3px rgb(107 79 216 / 0.35);
+  --anillo: 0 0 0 3px rgb(155 38 182 / 0.35);
   --serif: 'Figtree', ui-sans-serif, system-ui, sans-serif;
   font-family: 'Figtree', ui-sans-serif, system-ui, sans-serif;
   color: var(--texto);
@@ -181,14 +187,24 @@ textarea { min-height: 80px; resize: vertical; }
 .resumen-decision { margin-top: 12px; padding: 2px 0 2px 12px; border-left: 2px solid var(--acento); display: grid; gap: 4px; }
 .resumen-decision p { margin: 0; }
 
-/* Login: lienzo gris, formulario centrado sin caja */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--canvas); }
+/* Login: noche con un brillo de la paleta y una tarjeta blanca limpia */
+.login {
+  min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(60vmax 60vmax at 0% 0%, rgb(155 38 182 / 0.55), transparent 60%),
+    radial-gradient(50vmax 50vmax at 100% 100%, rgb(198 0 126 / 0.45), transparent 60%),
+    radial-gradient(30vmax 30vmax at 90% 10%, rgb(255 143 28 / 0.25), transparent 60%), var(--noche);
+}
 .login .volver { color: var(--sutil); font-size: 13px; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .login .volver:hover { color: var(--texto); } }
 .login-caja {
   max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 12px; align-items: stretch;
+  padding: 32px; border-radius: 20px; background: var(--superficie); box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.5);
   animation: aparecer 200ms ease both;
 }
+.login-olvido { align-self: flex-end !important; font-size: 14px; margin-top: -4px; }
+.login-pie { margin: 4px 0 0; font-size: 14px; color: var(--sutil); text-align: center; }
+.login-listo { display: grid; gap: 12px; padding: 14px; border-radius: 12px; background: var(--ok-suave); color: var(--ok); }
+.login-listo p { margin: 0; }
 .login-caja h1 { margin-top: 12px; }
 .login-caja .enlace { align-self: flex-start; }
 @keyframes aparecer { from { opacity: 0; } }
@@ -238,11 +254,11 @@ textarea { min-height: 80px; resize: vertical; }
   display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; color: #e6e0f7; text-decoration: none;
   font-size: 15px; transition: background-color 120ms ease, color 120ms ease;
 }
-.shell .lateral a .icono { color: #a99ccf; }
+.shell .lateral a .icono { color: #fff; }
 @media (hover: hover) and (pointer: fine) { .shell .lateral a:hover { background: rgb(255 255 255 / 0.07); color: #fff; } }
-.shell .lateral a.activo { background: #fff; color: var(--noche); font-weight: 600; }
-.shell .lateral a.activo .icono { color: var(--acento); }
-.shell .lateral :focus-visible { outline-color: var(--cian); }
+.shell .lateral a.activo { background: linear-gradient(100deg, var(--violeta), var(--magenta)); color: #fff; font-weight: 600; }
+.shell .lateral a.activo .icono { color: #fff; }
+.shell .lateral :focus-visible { outline-color: var(--naranja); }
 .shell .lateral-pie { border-top: 1px solid rgb(255 255 255 / 0.1); padding-top: 10px; margin-top: 8px; }
 .shell .velo { display: none; }
 
@@ -522,3 +538,23 @@ textarea { min-height: 80px; resize: vertical; }
 .tabla.personas tr.apagada td { opacity: 0.55; }
 .tabla.personas .fila-edicion td { background: var(--acento-suave); }
 .editar-persona { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; align-items: end; max-width: none; padding: 8px 0; }
+
+/* Campo que la API marcó como faltante */
+[aria-invalid="true"] { border-color: var(--magenta) !important; box-shadow: 0 0 0 3px rgb(198 0 126 / 0.18) !important; }
+
+/* Pop-up de avisos: centrado, entra con escala suave desde 0.96 */
+.aviso-velo { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgb(27 15 58 / 0.55); animation: aparecer 160ms ease both; }
+.aviso {
+  width: min(400px, 100%); display: grid; justify-items: center; gap: 8px; padding: 28px 24px 22px; text-align: center;
+  border-radius: 20px; background: var(--superficie); box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.55);
+  animation: aviso-entra 220ms var(--ease-out) both;
+}
+.aviso img { border-radius: 16px; background: var(--noche); }
+.aviso h2 { margin: 6px 0 0; font-size: 20px; }
+.aviso p { margin: 0; color: var(--texto); }
+.aviso ul { margin: 4px 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.aviso li { padding: 3px 10px; border-radius: 999px; background: var(--acento-suave); color: var(--acento-hover); font-size: 13px; font-weight: 600; }
+.aviso .boton { margin-top: 10px; min-width: 140px; }
+@keyframes aviso-entra { from { opacity: 0; transform: scale(0.96) translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .aviso { animation: aparecer 160ms ease both; } }
+.boton.boton-asistente { flex-direction: row; align-items: center; gap: 8px; }

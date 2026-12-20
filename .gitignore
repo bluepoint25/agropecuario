@@ -29,3 +29,6 @@ backend/target/
 .claude/
 
 .vercel
+
+# Contraseñas de las cuentas de demostración: solo en tu equipo
+*.local.md

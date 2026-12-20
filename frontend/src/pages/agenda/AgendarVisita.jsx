@@ -19,7 +19,7 @@ export default function AgendarVisita() {
   const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState(null);
   const [error, setError] = useState(null);
-  const campo = (k) => ({ value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
+  const campo = (k) => ({ name: k, value: form[k], onChange: (e) => setForm({ ...form, [k]: e.target.value }) });
 
   // fecha → hora → [bloques de cada maestro]
   const porDia = useMemo(() => {
@@ -142,7 +142,7 @@ export default function AgendarVisita() {
 
       {elegido && (
         <Tarjeta titulo={`Confirmar: ${diaLargo(elegido.fecha)} a las ${elegido.hora} con ${elegido.maestro}`}>
-          <form className="formulario" onSubmit={agendar}>
+          <form noValidate className="formulario" onSubmit={agendar}>
             {propiedades.length > 0 && (
               <label>
                 Vivienda

@@ -33,7 +33,7 @@ function FormCierre({ o, alCerrar }) {
   return (
     <Tarjeta titulo={`${o.viviendaCodigo} · visita ${fechaCorta(o.fechaVisita)}`}>
       <p>{o.descripcion}</p>
-      <form className="formulario" onSubmit={cerrar}>
+      <form noValidate className="formulario" onSubmit={cerrar}>
         <label>
           Foto del trabajo terminado
           <input type="file" accept="image/*" required onChange={(e) => setFoto(e.target.files?.[0] || null)} />

@@ -110,7 +110,7 @@ export default function Reportar() {
   return (
     <Pagina titulo="Reportar un problema" subtitulo="Cuéntanos qué pasa. El asistente revisa tu garantía y te propone una visita.">
       <Tarjeta>
-        <form className="formulario" onSubmit={enviar}>
+        <form noValidate className="formulario" onSubmit={enviar}>
           <label>
             ¿Qué problema tienes?
             <textarea

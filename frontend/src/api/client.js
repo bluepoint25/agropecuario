@@ -8,9 +8,20 @@ export function setTokenProvider(fn) {
   getToken = fn;
 }
 
+// Los errores de datos (campos que faltan, correo repetido) los decide la API y se
+// muestran en un pop-up: el navegador no valida los formularios.
+export function avisar(mensaje, campos = []) {
+  window.dispatchEvent(new CustomEvent('postllave:aviso', { detail: { mensaje, campos } }));
+}
+
 async function request(method, path, body) {
   if (config.apiMode === 'mock') {
-    return mockFetch(method, path, body);
+    try {
+      return await mockFetch(method, path, body);
+    } catch (e) {
+      if (method !== 'GET') avisar(e.message, e.campos);
+      throw e;
+    }
   }
   const headers = { 'Content-Type': 'application/json' };
   const token = getToken();
@@ -29,9 +40,16 @@ async function request(method, path, body) {
   if (!res.ok) {
     const texto = await res.text().catch(() => '');
     let detalle = texto;
-    try { detalle = JSON.parse(texto).error || texto; } catch { /* texto plano */ }
+    let campos = [];
+    try {
+      const j = JSON.parse(texto);
+      detalle = j.error || texto;
+      campos = j.campos || [];
+    } catch { /* texto plano */ }
     const e = new Error(detalle || `${method} ${path} → ${res.status}`);
     e.status = res.status;
+    e.campos = campos;
+    if (res.status === 400 || res.status === 409 || res.status === 403) avisar(e.message, campos);
     throw e;
   }
   if (res.status === 204) return null;

@@ -4,6 +4,7 @@ import { useAuth } from './auth/AuthProvider.jsx';
 import { ROLES } from './config.js';
 import Login from './pages/Login.jsx';
 import Portada from './pages/Portada.jsx';
+import Restablecer from './pages/Restablecer.jsx';
 import AgentePanel from './components/AgentePanel.jsx';
 import { Expediente, Gasto, QuienPaga, ResumenCostos } from './pages/finanzas/Finanzas.jsx';
 import Icono from './components/Icono.jsx';
@@ -159,6 +160,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="/entrar" element={<Login />} />
+        <Route path="/restablecer" element={<Restablecer />} />
         <Route path="*" element={<Portada />} />
       </Routes>
     );
