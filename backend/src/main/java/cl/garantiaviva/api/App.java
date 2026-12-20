@@ -758,12 +758,16 @@ public final class App {
         Map<String, Object> d = decisionId == null ? null : db.uno("select categoria, motivo, fecha_propuesta from decisiones where id = ?", decisionId);
         String fecha = fechaPropuesta != null ? fechaPropuesta
                 : d != null && d.get("fechaPropuesta") != null ? (String) d.get("fechaPropuesta") : LocalDate.now().plusDays(3).toString();
+        Map<String, Object> visita = db.uno("select fecha from visitas where solicitud_id = ? and estado in ('agendada','realizada')"
+                + " order by case when estado = 'agendada' then 0 else 1 end, creada_en desc, id desc limit 1", solicitudId);
+        String estado = visita == null ? "asignada" : "agendada";
         Map<String, Object> o = db.uno("insert into ordenes (solicitud_id, decision_id, vivienda_codigo, descripcion, categoria, diagnostico,"
-                        + " responsable, fecha_propuesta) values (?, ?, ?, ?, ?, ?, ?, ?::date) returning id",
+                        + " responsable, fecha_propuesta, estado, fecha_visita) values (?, ?, ?, ?, ?, ?, ?, ?::date, ?, ?::date) returning id",
                 solicitudId, decisionId, s.get("codigo"), s.get("descripcion"),
-                d == null ? null : d.get("categoria"), d == null ? null : d.get("motivo"), responsable, fecha);
+                d == null ? null : d.get("categoria"), d == null ? null : d.get("motivo"), responsable, fecha,
+                estado, visita == null ? null : visita.get("fecha"));
         String id = (String) o.get("id");
-        db.ejecutar("update solicitudes set estado = 'asignada', orden_id = ? where id = ?", id, solicitudId);
+        db.ejecutar("update solicitudes set estado = ?, orden_id = ? where id = ?", estado, id, solicitudId);
         return id;
     }
 

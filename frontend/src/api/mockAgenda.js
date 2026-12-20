@@ -6,6 +6,14 @@ const ACTIVAS = ['propuesta', 'agendada'];
 const DIAS = [1, 2, 3, 4, 5];
 const DISPONIBILIDAD = DIAS.flatMap((diaSemana) => HORAS.map((hora) => ({ diaSemana, hora })));
 
+// La cita confirmada vigente tiene prioridad sobre el historial de visitas.
+export function visitaParaOrden(db, solicitudId, fecha) {
+  return (db.visitas || []).filter((v) => v.solicitudId === solicitudId
+    && ['agendada', 'realizada'].includes(v.estado) && (!fecha || v.fecha === fecha))
+    .sort((a, b) => Number(b.estado === 'agendada') - Number(a.estado === 'agendada')
+      || (b.creadaEn || '').localeCompare(a.creadaEn || '') || b.id.localeCompare(a.id))[0];
+}
+
 function fallo(status, mensaje) {
   throw Object.assign(new Error(mensaje), { status });
 }

@@ -3,7 +3,7 @@
 // localStorage. El "agente" de este archivo es una simulación con reglas
 // simples; el agente real vive en agent/ y usa Google Gemini.
 import { USUARIOS_DEMO, arrendatarioIdMock, cuentasMock } from './usuarios-demo.js';
-import { rutaAgenda } from './mockAgenda.js';
+import { rutaAgenda, visitaParaOrden } from './mockAgenda.js';
 import { rutaNegocio } from './mockNegocio.js';
 import { calcularGarantias, ETIQUETA_CATEGORIA, fechaCorta, PLAZOS_DEFAULT, sumarAnios, hoyIso } from '../lib/garantia.js';
 
@@ -351,14 +351,15 @@ function conResumen(db, sol) {
 
 function crearOrdenDesde(db, dec) {
   const sol = db.solicitudes.find((s) => s.id === dec.solicitudId);
+  const visita = visitaParaOrden(db, sol.id);
   const orden = {
     id: uid('ord'), solicitudId: sol.id, decisionId: dec.id, viviendaCodigo: dec.viviendaCodigo,
     descripcion: sol.descripcion, categoria: dec.categoria, diagnostico: dec.motivo, responsable: dec.responsable,
-    estado: 'asignada', fechaPropuesta: dec.fechaPropuesta || masDias(3), fechaVisita: null,
+    estado: visita ? 'agendada' : 'asignada', fechaPropuesta: dec.fechaPropuesta || masDias(3), fechaVisita: visita?.fecha || null,
     fotoUrl: null, fotoCierreKey: null, observaciones: null,
   };
   db.ordenes.push(orden);
-  sol.estado = 'asignada';
+  sol.estado = orden.estado;
   sol.ordenId = orden.id;
   return orden;
 }

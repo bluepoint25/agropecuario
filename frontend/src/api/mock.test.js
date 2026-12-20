@@ -71,6 +71,22 @@ test('registrar una visita realizada no cierra su reparación sin foto', async (
   assert.equal((await get(`/solicitudes/${o.solicitudId}`)).estado, 'cerrada');
 });
 
+test('aprobar después de confirmar la visita conserva fecha y permite cierre con evidencia', async () => {
+  await get('/visitas');
+  const db = JSON.parse(localStorage.getItem('agro.mock.v2'));
+  db.visitas.push({ id: 'vis-previa', solicitudId: 'sol-001', estado: 'agendada',
+    fecha: '2020-01-01', hora: '09:00', creadaEn: '2020-01-01T08:00:00Z', maestroId: 'u-maestro-1' });
+  localStorage.setItem('agro.mock.v2', JSON.stringify(db));
+  await post('/decisiones/dec-001/aprobar');
+  const o = (await get('/ordenes?estado=agendada&paraCierre=true')).find((x) => x.solicitudId === 'sol-001');
+  assert.equal(o.fechaVisita, '2020-01-01');
+  entrar('maestro');
+  await post('/visitas/vis-previa/realizada');
+  entrar('trabajador');
+  await patch(`/ordenes/${o.id}`, { estado: 'cerrada', fotoCierreKey: 'solicitudes/demo/cierre.jpg' });
+  assert.equal((await get('/solicitudes/sol-001')).estado, 'cerrada');
+});
+
 test('el pago de prueba persiste y se refleja en cobranza y métricas sin cobros duplicados', async () => {
   entrar('arrendatario');
   const cobros = await get('/cobros');
