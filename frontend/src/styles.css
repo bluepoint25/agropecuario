@@ -140,6 +140,12 @@ h3 { font-size: 1.06667rem; font-weight: 600; color: var(--fuerte); margin: 0 0 
 .kpi-etiqueta { order: 1; font-size: 0.86667rem; font-weight: 500; color: var(--sutil); }
 .kpi .sutil { order: 3; font-size: 0.8rem; }
 
+.cobros-residente { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.cobro-residente { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--linea); border-radius: 12px; min-width: 0; }
+.cobro-residente > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.cobro-concepto { flex: 1 1 14rem; }
+.cobro-importe { display: flex; flex: 1 1 7rem; flex-direction: column; align-items: flex-start; gap: 4px; }
+
 /* Botones */
 .boton {
   display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px;
