@@ -77,10 +77,15 @@ function TarjetaDecision({ d, alCambiar, alConfirmar }) {
     alConfirmar('');
     try {
       const resultado = await fn();
-      const cambio = accion === 'corregir' ? 'Corrección guardada' : accion === 'aprobar' ? 'Decisión aprobada' : 'Propuesta descartada';
       const siguiente = accion === 'descartar' ? 'Postventa gestionará el reclamo manualmente.'
         : resultado.cubierta ? 'Postventa puede coordinar la visita desde Agenda.' : 'Se registró la decisión de cobertura.';
-      alConfirmar(`${cambio} · reclamo ${d.solicitudId}. ${siguiente}`);
+      if (accion === 'corregir') {
+        const motivo = resultado.motivo.replace(/^Corregido por postventa: /, '');
+        alConfirmar(<>Corrección guardada · reclamo #{resultado.solicitudId}: responsable <Responsable valor={resultado.responsable} /> · motivo «{motivo}». {siguiente}</>);
+      } else {
+        const cambio = accion === 'aprobar' ? 'Decisión aprobada' : 'Propuesta descartada';
+        alConfirmar(`${cambio} · reclamo ${d.solicitudId}. ${siguiente}`);
+      }
       setCorrigiendo(false);
       await alCambiar();
     } catch (e) {
