@@ -1,4 +1,0 @@
-# Copiar a infra/backend.hcl (ignorado por git) con el bucket que crea infra/bootstrap.
-# Uso en cada carpeta: terraform init -backend-config=../backend.hcl
-bucket = "agro-tfstate-<cuenta>"
-region = "us-east-1"

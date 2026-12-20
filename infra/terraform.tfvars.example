@@ -1,3 +1,0 @@
-# Copiar como terraform.tfvars dentro de infra/agent e infra/frontend (ignorado por git).
-# Aquí no va ningún secreto: la API key de Anthropic se carga directo en Secrets Manager.
-bucket_estado = "agro-tfstate-<cuenta>"

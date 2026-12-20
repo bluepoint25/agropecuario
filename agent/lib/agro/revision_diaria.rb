@@ -1,5 +1,5 @@
 module Agro
-  # Revisión diaria (mensaje revision.diaria que publica EventBridge Scheduler):
+  # Revisión diaria (POST /revision, la llama la API Java):
   # garantías por vencer, mantenciones de equipos que se acercan y sensores
   # fuera de rango. Todo determinista: no llama al modelo.
   class RevisionDiaria

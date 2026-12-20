@@ -64,15 +64,6 @@ final class Agenda {
             ctx.json(Map.of("bloques", cal.bloquesLibres(ctx.queryParam("maestroId"), desde, dias),
                     "horario", "Lunes a viernes, 9:00 a 17:30. Visitas de 1 hora: 9:00, 11:00, 13:00 y 15:00."));
         });
-        app.get("/api/agenda/dia-habil", ctx -> {
-            LocalDate hoy = Calendario.hoy();
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("hoy", hoy.toString());
-            r.put("habil", cal.habil(hoy));
-            r.put("feriado", cal.feriado(hoy));
-            r.put("siguienteHabil", cal.siguienteHabil(hoy).toString());
-            ctx.json(r);
-        });
 
         app.get("/api/visitas", this::visitas);
         app.post("/api/visitas", this::agendar);

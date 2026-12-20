@@ -9,10 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "oidc-client-ts": "^3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-oidc-context": "^3.3.1",
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {

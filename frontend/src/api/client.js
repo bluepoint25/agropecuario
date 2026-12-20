@@ -1,5 +1,5 @@
 // Un solo punto de acceso a la API. En modo mock responde con datos del navegador
-// (src/api/mock.js) usando las mismas rutas de contracts/openapi.yaml.
+// (src/api/mock.js) usando las mismas rutas que la API Java.
 import { config } from '../config.js';
 import { mockFetch } from './mock.js';
 
@@ -44,7 +44,6 @@ const qs = (params = {}) => {
 };
 
 export const api = {
-  me: () => request('GET', '/me'),
   viviendas: (params) => request('GET', `/viviendas${qs(params)}`),
   vivienda: (id) => request('GET', `/viviendas/${id}`),
   garantias: (id) => request('GET', `/viviendas/${id}/garantias`),
@@ -84,7 +83,6 @@ export const api = {
   disponibilidad: (id) => request('GET', `/maestros/${id}/disponibilidad`),
   guardarDisponibilidad: (id, bloques) => request('PUT', `/maestros/${id}/disponibilidad`, { bloques }),
   bloques: (params) => request('GET', `/agenda/bloques${qs(params)}`),
-  diaHabil: () => request('GET', '/agenda/dia-habil'),
   visitas: (params) => request('GET', `/visitas${qs(params)}`),
   agendarVisita: (data) => request('POST', '/visitas', data),
   confirmarVisita: (id) => request('POST', `/visitas/${id}/confirmar`),

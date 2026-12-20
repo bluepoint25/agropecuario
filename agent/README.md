@@ -17,7 +17,7 @@ En Vercel se publica bajo `/agente/*`. Por cada solicitud:
    - si debe aprobar una persona.
 4. **Guarda la decisión** (`POST /decisiones`). Si no requiere aprobación, también **crea la orden** (`POST /ordenes`).
 
-La revisión diaria (`POST /revision`, que postventa dispara desde el panel) genera alertas sin llamar al modelo:
+La revisión diaria (`POST /revision`, que la API Java llama en `POST /api/agente/revision`) genera alertas sin llamar al modelo:
 - garantías que vencen en menos de 30 días;
 - mantenciones de equipos próximas;
 - sensores fuera de rango.
@@ -51,7 +51,7 @@ El panel lateral de la app conversa con el agente (`POST /api/agente/chat` → `
 | `ANTHROPIC_API_KEY` | — | alternativa: Claude por la API de Anthropic, con esfuerzo de razonamiento y fallback del servidor |
 | `AI_GATEWAY_API_KEY` | — | alternativa: Claude por Vercel AI Gateway (modelo `anthropic/claude-opus-5-5`) |
 | `AGENT_API_TOKEN` | `token-local` | variable cifrada, la misma que usa la API |
-| `AGRO_API_URL` | `http://localhost:4010` | URL pública del proyecto (la API vive en `/api`) |
+| `AGRO_API_URL` | `http://localhost:8081` | URL pública del proyecto (la API vive en `/api`) |
 | `PORT` | `8090` | la fija Vercel |
 | `AGRO_MODELO` | `claude-opus-5-5` | opcional, solo con Claude |
 | `AGRO_ESFUERZO` | `medium` | `low`, `medium` o `high`, solo con Claude |
@@ -61,16 +61,10 @@ El panel lateral de la app conversa con el agente (`POST /api/agente/chat` → `
 Ruby no hace falta en tu máquina: basta con Docker.
 
 ```bash
-# Tests
-docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"   # 26 tests
+# Tests (35)
+docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"
 
-# Contra un mock de la API generado desde contracts/openapi.yaml (Prism)
-export GEMINI_API_KEY=...   # tu clave; no la escribas en archivos del repo
-docker compose run --rm agente bin/agente procesar ejemplos/incidencia.json
-docker compose run --rm agente bin/agente revision
-
-# Como servidor (lo que corre en Vercel)
-docker compose up agente   # escucha en http://localhost:8090
+# Servidor (lo mismo que corre en Vercel), contra la API Java local
+docker build -t gv-agente .
+docker run -p 8090:8090 -e AGENT_API_TOKEN=... -e AGRO_API_URL=http://host.docker.internal:8081 -e GEMINI_API_KEY=... gv-agente
 ```
-
-Prism devuelve datos de ejemplo del contrato, así que la decisión no será realista. Para probar con datos reales, apunta `AGRO_API_URL` a la API de Dev B.

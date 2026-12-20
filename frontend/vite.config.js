@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// En desarrollo, /api se reenvía a la API Java local de Dev B (o a la de AWS).
+// En desarrollo, /api se reenvía a la API Java local (API_PROXY_TARGET).
 // Con VITE_API_MODE=mock no se llama a ninguna API: los datos viven en el navegador.
 export default defineConfig({
   plugins: [react()],

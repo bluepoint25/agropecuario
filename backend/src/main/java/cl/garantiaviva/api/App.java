@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * API de Garantía Viva (contracts/openapi.yaml). Todas las rutas viven bajo /api.
+ * API de Garantía Viva. Todas las rutas viven bajo /api.
  * Autenticación: Bearer JWT (sesiones de demostración firmadas por esta API) o
  * X-Agent-Token para el agente Ruby.
  */
@@ -143,8 +143,6 @@ public final class App {
             datos.armarDemo();
             ctx.json(Map.of("ok", true));
         });
-
-        app.get("/api/me", ctx -> ctx.json(usuario(ctx)));
 
         // --- Viviendas ---
         app.get("/api/viviendas", this::viviendas);

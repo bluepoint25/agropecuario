@@ -13,8 +13,11 @@ Después de entregar una vivienda, la inmobiliaria responde por ella durante añ
 1. **El propietario reporta** desde la app o conversando con el agente: describe la falla y adjunta una foto.
 2. **El agente clasifica en segundos.** El modelo (Google Gemini) lee el reclamo, la foto, el manual del propietario y las correcciones recientes de postventa, y propone categoría, responsable, costo y una cita textual del manual. Las reglas con consecuencia legal o de costo (plazos de garantía, cobertura, quién paga, cuándo decide una persona) se calculan en código.
 3. **Postventa solo revisa lo que importa.** Los casos simples salen con orden de trabajo y visita propuesta sin que nadie los toque. Estructura, garantía vencida, baja confianza o costo alto esperan aprobación en la bandeja, con el motivo explicado. Cada corrección humana entra como ejemplo en las decisiones siguientes.
-4. **Mantenimiento predictivo.** Una revisión diaria cruza sensores (humedad, consumo de agua), garantías por vencer y mantenciones de equipos, y genera alertas antes de que aparezca el daño.
-5. **Finanzas.** Cada reclamo queda con quién paga y la regla que lo decidió, su costo real, el estado del gasto y un expediente con la evidencia listo para pagar o repetir el costo contra la constructora o el subcontratista.
+4. **Mantenimiento predictivo.** La revisión de mantenimiento (`POST /api/agente/revision`) cruza sensores (humedad, consumo de agua), garantías por vencer y mantenciones de equipos, y genera alertas antes de que aparezca el daño. No llama al modelo: es determinista.
+5. **Urgencias y agenda de maestros.** Una regla en código marca como urgente lo que no puede esperar ("se rompió", "fuga", "sin luz"), aunque el modelo esté caído. El agente propone la visita en el primer bloque libre de los 3 maestros (lunes a viernes, sin feriados) y el trabajador la confirma. El cliente confirma por llamada o WhatsApp (Twilio) y recibe el respaldo por correo (Resend). Sin credenciales, los avisos quedan registrados como simulados.
+6. **Finanzas.** Cada reclamo queda con quién paga y la regla que lo decidió, su costo real, el estado del gasto y un expediente con la evidencia listo para pagar o repetir el costo contra la constructora o el subcontratista.
+7. **Propiedades en arriendo.** El propietario ve a sus arrendatarios y el estado del arriendo (en UF del día) y de las cuentas de luz, agua, gas y gastos comunes. El arrendatario paga con Mercado Pago (o una pasarela de prueba sin credenciales) y también puede reportar fallas.
+8. **Métricas y mapa.** Indicadores por rol (reclamos abiertos y urgentes, decisiones automáticas, tiempo de cierre, ocupación de maestros, cobros atrasados) y un mapa 3D de los edificios con la criticidad de cada unidad.
 
 ```mermaid
 flowchart LR
@@ -27,7 +30,7 @@ flowchart LR
   R -->|estructura, vencida,<br/>baja confianza, costo alto| B[Bandeja de postventa]
   B -->|aprueba o corrige| O
   B -.->|corrección = ejemplo| AG
-  S[Sensores y garantías] -->|revisión diaria| AG --> A[Alertas]
+  S[Sensores y garantías] -->|revisión| AG --> A[Alertas]
   O --> F[Finanzas: quién paga,<br/>gasto y expediente]
 ```
 
@@ -35,21 +38,23 @@ flowchart LR
 
 | Rol | Ve |
 |---|---|
-| **Cliente** (propietario o arrendatario) | Sus solicitudes, reportar un problema, su vivienda y garantías, calendario de mantención, manual, chat con el agente |
-| **Trabajador** (postventa) | Reclamos con filtros y evidencia, bandeja del agente, viviendas, garantías, mantenimiento predictivo, órdenes, agenda, cierre con evidencia, desempeño, proveedores y las 4 pantallas de finanzas |
+| **Cliente** (propietario) | Sus solicitudes, reportar un problema, agendar visita, su vivienda y garantías, calendario de mantención, manual, sus propiedades en arriendo, métricas y chat con el agente |
+| **Arrendatario** | Sus cobros y pagos, reportar una falla, agendar visita y chat con el agente |
+| **Maestro** | Su agenda de visitas |
+| **Trabajador** (postventa) | Reclamos con filtros y evidencia, bandeja del agente, mapa de incidencias, viviendas, garantías, mantenimiento predictivo, agenda de maestros, órdenes, cierre con evidencia, desempeño, proveedores, cobranza, avisos enviados, métricas y finanzas |
 | **Admin** | Gestión de usuarios y roles |
-| **Superadmin** | Todo lo anterior, más las instrucciones del agente (el texto que la inmobiliaria agrega a su prompt) |
+| **Superadmin** | Todo lo anterior, más las instrucciones del agente (el texto que la inmobiliaria agrega a su prompt) y los datos públicos |
 
 ## Arquitectura
 
 ```
 frontend/   React + Vite. Panel plano, sin librerías de UI.
 backend/    API Java 21 (Javalin). Única puerta a la base de datos: autenticación, permisos por rol, validación.
-agent/      Agente Ruby (RubyLLM 2.2 + Google Gemini, gemini-3.5-flash-lite; también admite Claude). Clasificación, revisión diaria y chat.
-supabase/   Migraciones de Postgres (esquema, datos demo, rol de la API, finanzas) y bucket de fotos.
-contracts/  OpenAPI y JSON Schema compartidos entre API y agente.
-infra/      Terraform para AWS (alternativa no usada en la demo; ver abajo).
+agent/      Agente Ruby (RubyLLM 2.2 + Google Gemini, gemini-3.5-flash-lite; también admite Claude). Clasificación, revisión de mantenimiento y chat.
+supabase/   Migraciones de Postgres (esquema, datos demo, rol de la API, finanzas, agenda y arriendos) y bucket de fotos.
 ```
+
+Datos públicos de Chile que usa la API: feriados (api.boostr.cl), valor UF (mindicador.cl), permisos de edificación de Coquimbo (datos.gob.cl) y, si hay ticket, licitaciones de Mercado Público. Cada respuesta se guarda en la base para seguir funcionando si una API se cae. Las personas de la demo son ficticias.
 
 Todo se despliega como **un solo proyecto de Vercel con Services** ([vercel.json](vercel.json)): `frontend` (Vite), `api` (contenedor Java) y `agente` (contenedor Ruby). La base de datos y las fotos están en **Supabase** (Postgres + Storage).
 
@@ -61,7 +66,8 @@ Todo se despliega como **un solo proyecto de Vercel con Services** ([vercel.json
 - **Humano en el ciclo, y aprende de él.** Las correcciones de postventa entran al prompt como ejemplos.
 - **Si el modelo falla, nada se pierde.** Un rechazo o un error deja la solicitud en la bandeja para revisión manual. Si se usa Claude, además se activa el fallback del lado de Anthropic (`server-side-fallback-2026-07-01`).
 - **Secretos solo del lado del servidor.** La clave del modelo, la del rol de servicio de Supabase, el secreto JWT y la contraseña de la base viven en variables cifradas de Vercel. La API entra a Postgres con un rol propio con permisos mínimos (no el de servicio) y sirve las fotos con URLs firmadas de 1 hora. El agente solo acepta llamadas con `X-Agent-Token`.
-- **Una sola plataforma de despliegue.** Partimos con Terraform sobre AWS (`infra/`). Para el plazo de la hackathon movimos todo a Vercel + Supabase: un despliegue atómico de los tres servicios, previews por rama y sin infraestructura que mantener. El Terraform queda como camino a producción en AWS.
+- **Límites del agente en código.** Los temas ajenos a la inmobiliaria (salud, programación, política) se bloquean antes de llamar al modelo. Lo simple va a un modelo barato (`gemini-3.5-flash-lite`) y lo complejo o urgente a uno más capaz (`gemini-3.5-flash`), con vuelta al barato si este falla ([agent/lib/agro/limites.rb](agent/lib/agro/limites.rb)).
+- **Una sola plataforma de despliegue.** Partimos con Terraform sobre AWS (S3, CloudFront, Cognito, EventBridge). Para el plazo de la hackathon lo descartamos y movimos todo a Vercel + Supabase: un despliegue atómico de los tres servicios, previews por rama y sin infraestructura que mantener. El código de AWS se eliminó del repositorio.
 
 ## Correr en local
 
@@ -83,17 +89,28 @@ VITE_API_MODE=http API_PROXY_TARGET=http://localhost:8081 npm run dev
 
 Sin backend, `VITE_API_MODE=mock npm run dev` levanta el frontend con datos en el navegador.
 
-Tests del agente: `cd agent && docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"` (21 tests: reglas de garantía, procesador y herramientas del chat).
+Tests del agente: `cd agent && docker run --rm -v "$PWD:/app" -w /app ruby:3.4 sh -c "bundle install && bundle exec rake test"` (35 tests: reglas de garantía, procesador, límites de temas y urgencias, y permisos de las herramientas del chat). GitHub Actions corre estos tests y compila la API y el frontend en cada PR.
 
 ## Variables de entorno (Vercel)
 
 | Servicio | Variables |
 |---|---|
-| api | `DATABASE_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `AGENT_API_TOKEN`, `AGENTE_URL` (URL pública + `/agente`), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DEMO_ABIERTO` |
-| agente | `GEMINI_API_KEY` (se usa primero), o `ANTHROPIC_API_KEY` / `AI_GATEWAY_API_KEY`, `AGENT_API_TOKEN`, `AGRO_API_URL`, opcionales `AGRO_MODELO_GEMINI`, `AGRO_MODELO`, `AGRO_ESFUERZO`, `AGRO_FALLBACK` |
+| api | `DATABASE_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `AGENT_API_TOKEN`, `AGENTE_URL` (URL pública + `/agente`), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DEMO_ABIERTO`, `URL_PUBLICA`. Opcionales: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_WHATSAPP_FROM`, `RESEND_API_KEY`, `CORREO_DESDE`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPUBLICO_TICKET`, `DEMO_TELEFONO_CLIENTE` |
+| agente | `GEMINI_API_KEY` (se usa primero), o `ANTHROPIC_API_KEY` / `AI_GATEWAY_API_KEY`, `AGENT_API_TOKEN`, `AGRO_API_URL`. Opcionales: `AGRO_MODELO_GEMINI`, `AGRO_MODELO_GEMINI_CARO`, `AGRO_MODELO`, `AGRO_ESFUERZO`, `AGRO_FALLBACK`, `LANGSMITH_API_KEY` (trazas de cada conversación), `LANGSMITH_PROJECT` |
 
 Ninguna de estas variables va en el repositorio.
 
+## Qué construimos en la hackathon
+
+| Fecha | Commit | Qué se construyó |
+|---|---|---|
+| 17 dic | `af13cbb` | README inicial del equipo (antes del evento) |
+| 19 dic, 00:18 | `cb9ee9b` | Frontend por rol, agente Ruby (clasificador y reglas) e infraestructura |
+| 19 dic, 04:54 | `0e8a89d` | API Java, base de datos en Supabase, 4 roles y panel |
+| 19 dic, 08:18 | `68ec5cc` | Chat con herramientas, finanzas, detalle de reclamos y agente con Gemini |
+| 19 dic, 17:56 | `a479a59` | Semáforo de criticidad, guía mientras llega el técnico, nueva portada y mapa 3D |
+| 19 dic, 19:48 | `835dcae` | Agenda de maestros, urgencias, avisos (Twilio y correo), arriendos y cobros, métricas, datos públicos y límites del agente |
+
 ## Equipo
 
-Equipo Agropecuario. Trabajo en ramas (`dev-a`, `dev-b`) con PR a `main`.
+Equipo Agropecuario. Trabajo en ramas con PR a `main`.
