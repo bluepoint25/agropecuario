@@ -72,7 +72,7 @@ const TRABAJADOR = [
     ['/ordenes', 'Órdenes de trabajo', Ordenes],
     ['/ordenes-agendadas', 'Órdenes con fecha', Agenda],
     ['/cierre', 'Cerrar un trabajo', Cierre],
-    ['/avisos', 'Mensajes enviados', Notificaciones],
+    ['/avisos', 'Registro de mensajes', Notificaciones],
     ['/desempeno', 'Desempeño de la constructora', Desempeno],
     ['/proveedores', 'Constructora y proveedores', Proveedores],
     ['/gasto', 'Gasto de la inmobiliaria', Gasto],
