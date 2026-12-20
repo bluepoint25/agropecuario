@@ -1,11 +1,7 @@
 import { HORAS } from '../lib/formato.js';
 import { USUARIOS_DEMO } from './usuarios-demo.js';
 
-const MAESTROS = [
-  { ...USUARIOS_DEMO.find((u) => u.rol === 'maestro'), especialidad: 'Gasfitería' },
-  { id: 'u-maestro-2', nombre: 'Felipe Soto', especialidad: 'Electricidad' },
-  { id: 'u-maestro-3', nombre: 'Ana Muñoz', especialidad: 'Terminaciones' },
-];
+const MAESTROS = USUARIOS_DEMO.filter((u) => u.rol === 'maestro');
 const ACTIVAS = ['propuesta', 'agendada'];
 const DIAS = [1, 2, 3, 4, 5];
 const DISPONIBILIDAD = DIAS.flatMap((diaSemana) => HORAS.map((hora) => ({ diaSemana, hora })));
